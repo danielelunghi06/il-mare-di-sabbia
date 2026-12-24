@@ -24,14 +24,105 @@ const BN = Object.keys(BONES),
 	BI = Object.fromEntries(BN.map((n, i) => [n, i])),
 	BP = n => BONES[n].slice(1);
 // tinte del ragazzo: cappotto indaco contro l'arancio della sabbia, bordi ocra, lino grezzo
-const IND = [0.044, 0.058, 0.112],
-	IND2 = [0.018, 0.026, 0.056],
+const IND = [0.044, 0.055, 0.097],
+	IND2 = [0.018, 0.025, 0.048],
 	OCH = [0.36, 0.175, 0.06],
 	SUI = [0.038, 0.041, 0.052],
 	SUI2 = [0.022, 0.024, 0.031],
 	CUO = [0.105, 0.05, 0.026],
 	LIN = [0.5, 0.43, 0.33],
 	PELLE = [0.4, 0.215, 0.13];
+
+// ---------------------------------------------------------------- la testa: forme fuse in una superficie sola, poi una maglia che ci si posa sopra
+function skull(p) {
+	const X = Math.abs(p[0]),
+		y = p[1],
+		z = p[2];
+	const ell = (cx, cy, cz, a, b, c) => {
+			const u = (X - cx) / a,
+				v = (y - cy) / b,
+				w = (z - cz) / c,
+				k = Math.hypot(u, v, w),
+				q = Math.hypot(u / a, v / b, w / c) || 1e-6;
+			return (k * (k - 1)) / q;
+		},
+		cap = (ax, ay, az, bx, by, bz, r, r2 = r) => {
+			const ex = bx - ax,
+				ey = by - ay,
+				ez = bz - az,
+				t = clamp(((X - ax) * ex + (y - ay) * ey + (z - az) * ez) / (ex * ex + ey * ey + ez * ez), 0, 1);
+			return Math.hypot(X - ax - ex * t, y - ay - ey * t, z - az - ez * t) - lerp(r, r2, t);
+		},
+		sm = (a, b, k) => {
+			const h = Math.max(k - Math.abs(a - b), 0) / k;
+			return Math.min(a, b) - (h * h * k) / 4;
+		},
+		cut = (a, b, k) => -sm(-a, b, k); // toglie b da a
+	let d = ell(0, 0.02, -0.014, 0.0735, 0.0925, 0.0925); // cranio
+	d = sm(d, ell(0, -0.024, 0.026, 0.0565, 0.072, 0.066), 0.03); // faccia
+	d = sm(d, cap(0.0545, -0.036, -0.004, 0.047, -0.07, 0.014, 0.0125), 0.026); // angolo della mandibola
+	d = sm(d, cap(0.047, -0.07, 0.014, 0.012, -0.0985, 0.066, 0.0115, 0.0125), 0.026);
+	d = sm(d, ell(0, -0.0965, 0.0735, 0.0205, 0.0145, 0.0145), 0.018); // mento
+	d = sm(d, ell(0, -0.062, 0.0705, 0.0285, 0.0235, 0.0225), 0.022); // bocca
+	d = sm(d, cap(0.034, -0.012, 0.0735, 0.0585, -0.007, 0.0345, 0.0095), 0.03); // zigomo
+	d = sm(d, cap(0.006, 0.031, 0.0935, 0.044, 0.028, 0.0725, 0.0075), 0.022); // arcata
+	d = cut(d, ell(0.0315, 0.0105, 0.1015, 0.0175, 0.0115, 0.0125), 0.016); // orbita
+	d = cut(d, ell(0.0435, -0.045, 0.0845, 0.014, 0.022, 0.0115), 0.03); // guancia scavata
+	d = sm(d, cap(0, 0.02, 0.0925, 0, -0.0235, 0.1085, 0.0068, 0.0082), 0.013); // naso
+	d = sm(d, ell(0, -0.0285, 0.1115, 0.0092, 0.0084, 0.0088), 0.008);
+	d = sm(d, ell(0.0098, -0.0325, 0.1005, 0.0062, 0.0058, 0.0078), 0.007);
+	d = sm(d, cap(0, -0.0582, 0.0945, 0.0195, -0.0622, 0.0835, 0.0042, 0.0014), 0.006); // labbra
+	d = sm(d, cap(0, -0.0708, 0.0935, 0.0165, -0.0672, 0.0845, 0.0054, 0.0014), 0.007);
+	d = cut(d, cap(0, -0.0642, 0.1005, 0.0215, -0.0642, 0.0855, 0.0016, 0.0012), 0.004);
+	d = cut(d, ell(0, -0.0815, 0.0965, 0.0155, 0.0042, 0.0062), 0.009); // solco sotto il labbro
+	return d;
+}
+function head(b, H, w) {
+	const n = 74,
+		m = 72,
+		C = [0, -0.022, 0.022],
+		o = b.p.length / 3,
+		f0 = b.i.length;
+	for (let i = 0; i < n; i++)
+		for (let j = 0; j < m; j++) {
+			const t = Math.PI * Math.pow(i / (n - 1), 1.32),
+				g = (j / m) * TAU,
+				d = [Math.sin(t) * Math.cos(g), Math.sin(t) * Math.sin(g), Math.cos(t)];
+			let r = 0.16;
+			for (let k = 0; k < 26; k++) {
+				const e = skull(mad(C, d, r));
+				r -= e * 0.85;
+				if (Math.abs(e) < 2e-5) break;
+			}
+			const p = mad(C, d, r),
+				x = Math.abs(p[0]),
+				y = p[1],
+				z = p[2];
+			// pelle: labbra, naso e zigomi piu rossi, barba rasata sulla mandibola, orbite scure
+			let c = mul(PELLE, 1 + 0.1 * pn(p[0] * 60, y * 60 + z * 40));
+			const lip = sst(0.0068, 0.0035, Math.abs(y + 0.0645 + 0.006 * sst(0.012, 0.022, x) * 0)) * sst(0.0225, 0.017, x) * sst(0.078, 0.084, z);
+			c = mix3(c, [0.36, 0.135, 0.095], lip * 0.85);
+			c = mix3(c, [0.09, 0.035, 0.028], sst(0.0016, 0.0006, Math.abs(y + 0.0642)) * sst(0.022, 0.018, x) * sst(0.08, 0.086, z));
+			const red = Math.max(sst(0.016, 0.004, Math.hypot(x, y + 0.028, z - 0.112)), 0.6 * sst(0.03, 0.01, Math.hypot(x - 0.045, y + 0.016, z - 0.064)));
+			c = mix3(c, [0.45, 0.19, 0.12], red * 0.45);
+			const barba = sst(-0.045, -0.072, y) * sst(0.004, 0.03, z) * (1 - lip) * (0.75 + 0.25 * pn(p[0] * 400, y * 400 + z * 300));
+			c = mix3(c, [0.2, 0.125, 0.09], barba * 0.42);
+			c = mul(c, 1 - 0.38 * sst(0.022, 0.008, Math.hypot(x - 0.031, (y - 0.011) * 1.3, z - 0.088)));
+			// sotto i capelli la cute e scura: niente pelle tra le ciocche
+			const hl = y - (z > -0.02 ? 0.047 + 0.36 * (z - 0.03) : lerp(0.029, -0.07, sst(-0.02, -0.05, z))),
+				hair = sst(-0.004, 0.006, hl);
+			c = mix3(c, [0.014, 0.01, 0.0095], hair);
+			b.p.push(H[0] + p[0], H[1] + y, H[2] + z);
+			b.att({ sm: hair > 0.5 ? 2 : 1, w, gl: (0.16 + 0.35 * lip) * (1 - hair), col: c }, 0, 0);
+		}
+	for (let i = 0; i < n - 1; i++)
+		for (let j = 0; j < m; j++) {
+			const a = o + i * m + j,
+				q = o + i * m + ((j + 1) % m);
+			b.i.push(a, a + m, q + m, a, q + m, q);
+		}
+	b.fix(f0, o, m, add(H, C), n >> 1);
+}
 
 function heroGeo() {
 	const b = new Nat(),
@@ -230,8 +321,7 @@ function heroGeo() {
 	// testa
 	const H = [0, 1.612, 0.018],
 		h1 = one('hea'),
-		SK = PELLE,
-		face = (c, q, m = 12, col = SK) => b.ball(add(H, c), q, { m, col, w: h1, sm: 1, nc: add(H, [0, -0.02, -0.01]) });
+		SK = PELLE;
 	b.loft(
 		[
 			[0, 1.43, -0.012],
@@ -242,38 +332,26 @@ function heroGeo() {
 		undefined,
 		{ up: [0, 0, 1], n: 6, m: 12, col: SK, sm: 1, w: u => [BI.nec, 1 - u, BI.hea, u] }
 	);
-	face([0, 0, 0], [0.074, 0.106, 0.094], 22);
-	face([0, -0.056, 0.036], [0.057, 0.054, 0.054], 16);
-	face([0, -0.094, 0.068], [0.027, 0.021, 0.022]);
+	head(b, H, h1);
 	for (const x of [-1, 1]) {
-		face([x * 0.04, -0.024, 0.06], [0.028, 0.02, 0.03]);
-		b.ball(add(H, [x * 0.076, -0.006, -0.004]), [0.01, 0.03, 0.021], { m: 8, col: SK, sm: 1, w: h1 });
-	}
-	b.loft(
-		[
-			[0, 0.016, 0.09],
-			[0, -0.014, 0.103],
-			[0, -0.036, 0.112],
-			[0, -0.046, 0.098]
-		].map(p => add(H, p)),
-		[0.007, 0.008, 0.0118, 0.007],
-		[0.005, 0.007, 0.009, 0.005],
-		{ up: [0, 0, 1], n: 8, m: 8, col: SK, sm: 1, w: h1 }
-	);
-	for (const [y, z, q] of [
-		[-0.063, 0.0995, 0.0042],
-		[-0.072, 0.0975, 0.005]
-	])
+		// orecchio: conca scura, bordo, lobo
+		const e = q => add(H, [x * q[0], q[1], q[2]]);
+		b.ball(e([0.0735, -0.004, -0.004]), [0.007, 0.024, 0.016], { m: 10, col: mul(SK, 0.72), sm: 1, w: h1 });
 		b.loft(
 			[
-				[-0.021, y - 0.001, z - 0.01],
-				[0, y, z],
-				[0.021, y - 0.001, z - 0.01]
-			].map(p => add(H, p)),
-			[0.0015, q, 0.0015],
+				[0.073, -0.016, 0.012],
+				[0.079, 0.012, 0.014],
+				[0.0835, 0.03, -0.002],
+				[0.085, 0.022, -0.02],
+				[0.082, -0.004, -0.021],
+				[0.076, -0.026, -0.008],
+				[0.073, -0.034, 0.004]
+			].map(e),
+			[0.003, 0.0046, 0.0052, 0.0054, 0.005, 0.0058, 0.004],
 			undefined,
-			{ n: 7, m: 6, col: [0.3, 0.125, 0.085], sm: 1, w: h1 }
+			{ up: [1, 0, 0], n: 20, m: 7, col: mul(SK, 0.96), sm: 1, w: h1 }
 		);
+	}
 	// capelli: corti ai lati, sopra ciocche lunghe buttate indietro dal vento
 	const HA = [0.016, 0.012, 0.011],
 		HB = [0.15, 0.08, 0.042],

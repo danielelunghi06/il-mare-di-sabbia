@@ -274,6 +274,7 @@ void main(){
   vec2 q=p+4.*vec2(sin(p.y*.027+1.7*sin(p.x*.013)),sin(p.x*.021+1.3*sin(p.y*.017)));q=vec2(dot(q,W),dot(q,X));
   vec4 r1=texture2D(uSR,q/11.),r2=texture2D(uSR,q/67.+.31);
   float a1=flat_*open*(.30+.95*smoothstep(.30,.68,B.g*.65+A.b*.35))*(1.-smoothstep(45.,150.,dist)),a2=flat_*(.35+.65*A.a)*(1.-smoothstep(200.,520.,dist));
+  {float lo=mix(.50,1.,smoothstep(.12,.62,uSun.y))*mix(1.,.62,uNight);a1*=lo;a2*=lo;} // con la luce radente bastano pendenze piu dolci
   vec2 s=(r1.rg-.5)*a1*1.45+(r2.rg-.5)*a2*.62;s=W*s.x+X*s.y;
   // granelli: visibili solo da vicino
   vec4 G=textureLod(uNoise,p*88./256.,0.);s+=(G.rg-.5)*.34*near;
@@ -296,7 +297,7 @@ void main(){
   // sabbia portata dal vento: fili sottili che corrono a terra
   vec2 w=vec2(dot(p,W),dot(p,X));float ws=smoothstep(.50,.80,n2(vec2(w.x*.10-uT*1.7,w.y*.9+.5*sin(w.x*.12)))*.6+n2(vec2(w.x*.31-uT*3.6,w.y*2.3))*.4);
   ws*=smoothstep(.42,.72,nS(vec2(w.x*.016-uT*.10,w.y*.03)).r)*smoothstep(3.,14.,dist)*(1.-smoothstep(130.,420.,dist))*smoothstep(.35,.85,ga.r);
-  c=mix(c,nal(vec3(.74,.50,.30))*(sun*(.30+.55*uSun.y+bk*.8)*vis+ambient(vec3(0.,1.,0.))),ws*mix(.24,.10,uNight));
+  c=mix(c,nal(vec3(.74,.50,.30))*(sun*(.30+.55*uSun.y+bk*.8)*vis+ambient(vec3(0.,1.,0.))),ws*mix(.20,.04,uNight));
  }
  if(rk>.01){vec3 m=n;vec3 a=rockAlb(vW,m,dist,1.);c=mix(c,rockLit(vW,a,m,V,min(ao,.55+.45*g.b),vis),rk);}
  vec3 o=c*T+fogc(-V)*(1.-T);
@@ -474,7 +475,7 @@ const KEYS_SKY = [
 		[0.23, 0.115, 0.165],
 		[0.8, 0.26, 0.13],
 		[1.9, 0.78, 0.24],
-		0.00115
+		0.00098
 	],
 	[
 		28,

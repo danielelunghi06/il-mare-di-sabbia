@@ -60,7 +60,7 @@ void main(){
  vec3 H=1.-exp(-texture2D(tH,v).rgb*uAK);c+=H*(1.-c);
 #endif
  // il sole negli occhi: un velo caldo che svanisce quando qualcosa lo copre
- if(vS>.002){float d=length((v-uGp)*vec2(uAsp,1.));c+=uGl*vS*(.24*exp(-d*7.)+.13*exp(-d*2.1))*(1.-c*.55);}
+ if(vS>.002){float d=length((v-uGp)*vec2(uAsp,1.));c+=uGl*vS*(.17*exp(-d*7.)+.075*exp(-d*2.1))*(1.-c*.6);}
  vec3 b=texture2D(tB,v).rgb*k;c=1.-(1.-c)*(1.-clamp(sqrt(b)*.62*clamp(length(b)*3.,0.,1.),0.,1.));
  c*=1.-smoothstep(.18,.66,r)*.26;c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;gl_FragColor=vec4(c,1.);}`,
 		FV = `varying vec2 v;varying float vS;uniform vec2 uGp;uniform float uAsp,uGk;
@@ -156,7 +156,9 @@ function finish(R, t, sp) {
 		u.tD.value = post.main.depthTexture;
 		u.uNF.value.set(cam.near, cam.far);
 		u.uAR.value.set(air.rt[1].width, air.rt[1].height);
-		u.uSC.value.copy(U.uSunC.value).multiplyScalar(U.uNight.value > 0 ? 0.8 : 1.15);
+		// colore della luce nella polvere: la tinta del sole, senza la sua forza quando e basso
+		const c = U.uSunC.value;
+		u.uSC.value.copy(c).multiplyScalar(Math.min(1.15, 0.72 / (Math.max(c.x, c.y, c.z) * 0.62 + 0.01)) * (U.uNight.value > 0 ? 0.7 : 1));
 		u.uAK.value = air.f;
 	}
 	go(fi, post.main, s, null);
@@ -194,8 +196,8 @@ function stepLights(dt, yaw) {
 		want = hero.dead
 			? 0
 			: Math.max(
-					U.uNight.value * 0.62,
-					clamp(-clock.el / 12, 0, 0.6),
+					U.uNight.value * 0.36,
+					clamp(-clock.el / 12, 0, 0.36),
 					hero.indoor ? 0.62 : 0,
 					low ? clamp(1.05 - g * 2.2, 0, 1) : 0
 				);
@@ -203,7 +205,7 @@ function stepLights(dt, yaw) {
 	// riempimento: poco sotto il sole, di piu in ombra, al chiuso e di notte
 	const nk = U.uNight.value,
 		f = lerp(0.42, 1.05, Math.max(air.dark, nk, sst(4, -6, clock.el)));
-	fillC.set(lerp(lerp(0.78, 0.4, nk), 0.95, air.dark), lerp(lerp(0.82, 0.55, nk), 0.86, air.dark), lerp(lerp(1, 1.05, nk), 0.8, air.dark)).multiplyScalar(f);
+	fillC.set(lerp(lerp(0.8, 0.5, nk), 0.95, air.dark), lerp(lerp(0.82, 0.56, nk), 0.86, air.dark), lerp(lerp(0.95, 0.74, nk), 0.8, air.dark)).multiplyScalar(f);
 	U.uFill.value.lerp(fillC, 1 - Math.exp(-3 * dt));
 	const fx = Math.sin(yaw),
 		fz = Math.cos(yaw);

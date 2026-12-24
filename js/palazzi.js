@@ -513,7 +513,62 @@ class Bld {
 			}
 		this.lamp(x + o[0] * 3, y + R * ce * 0.4, z + o[2] * 3, c, 34, 2.2);
 	}
+	insegna(x, y, z, n, w, h, c) {
+		// cartello steso sulla facciata: fondo scuro, telaio, glifi inventati. n = verso l'esterno
+		const T = this.E,
+			f = this.r2,
+			up = [0, 1, 0],
+			t = [n[2], 0, -n[0]],
+			O = [x, y, z],
+			P = (u, v, k = 0) => mad(mad(mad(O, t, u), up, v), n, k),
+			ce = h / 8,
+			N = Math.floor((w - ce * 2) / (ce * 6)),
+			u0 = (-(N * 6 - 1) * ce) / 2;
+		T.slab(rect(-w / 2, 0, w / 2, h), O, t, up, n, 0.22, DARK);
+		for (const v of [0, h]) T.beam(P(-w / 2, v, 0.06), P(w / 2, v, 0.06), 0.2, 0.3, STEEL);
+		for (const u of [-w / 2, w / 2]) {
+			T.beam(P(u, 0, 0.06), P(u, h, 0.06), 0.2, 0.3, STEEL);
+			T.beam(P(u * 0.8, h * 0.5, 0), P(u * 0.8, h * 0.5, -1.1), 0.12, 0.12, STEEL);
+		}
+		for (let g = 0; g < N; g++)
+			for (let k = 0; k < 6; k++) {
+				const a = [f() < 0.55, f() < 0.5, f() < 0.6],
+					row = [a[0], a[1], a[2], a[1], a[0]];
+				for (let i = 0; i < 5; i++) {
+					if (!row[i]) continue;
+					let j = i;
+					while (j < 4 && row[j + 1]) j++;
+					const a0 = u0 + (g * 6 + i + 0.07) * ce,
+						a1 = u0 + (g * 6 + j + 0.93) * ce,
+						b0 = (k + 1.08) * ce,
+						b1 = (k + 1.92) * ce;
+					T.quad(P(a0, b0, 0.13), P(a1, b0, 0.13), P(a1, b1, 0.13), P(a0, b1, 0.13), DARK, em(c, 8), O);
+					i = j;
+				}
+			}
+		this.lamp(...P(0, h * 0.4, 2.6), c, 16 + w, 1.7);
+	}
+	unita(x, y, z, n, k = 1) {
+		// condizionatore appeso alla facciata, con la griglia e il tubo che scende
+		const T = this.E,
+			up = [0, 1, 0],
+			t = [n[2], 0, -n[0]],
+			O = mad([x, y, z], n, 0.34 * k);
+		T.slab(rect(-0.62 * k, 0, 0.62 * k, 0.9 * k), O, t, up, n, 0.6 * k, this.r2() < 0.5 ? BONE : STEEL, NOEM, 0.04);
+		T.tube(mad(add(O, [0, 0.45 * k, 0]), n, 0.29 * k), mad(add(O, [0, 0.45 * k, 0]), n, 0.35 * k), 0.34 * k, 0.32 * k, 8, DARK);
+		for (const s of [-1, 1]) T.beam(mad(mad(O, t, s * 0.45 * k), n, -0.4 * k), mad(mad(O, t, s * 0.45 * k), n, 0.3 * k), 0.08, 0.1, STEEL);
+		if (this.r2() < 0.6) T.beam(mad(mad(O, t, 0.4 * k), n, -0.28 * k), mad(mad(add(O, [0, -1.6 - 2.4 * this.r2(), 0]), t, 0.4 * k), n, -0.28 * k), 0.07, 0.07, BRICK);
+	}
+	tubo(P, r, col) {
+		// condotta con i collari
+		for (let i = 0; i < P.length - 1; i++) {
+			this.E.tube(P[i], P[i + 1], r, r, 6, col);
+			const L = len(sub(P[i + 1], P[i]));
+			for (let u = 0; u < L; u += 5) this.E.tube(mix3(P[i], P[i + 1], u / L), mix3(P[i], P[i + 1], Math.min(1, (u + 0.24) / L)), r * 1.3, r * 1.3, 6, DARK);
+		}
+	}
 	finish() {
+		(DECORI[this.d.f] || (() => {}))(this);
 		const d = this.d,
 			em_ = (this.extM = toonMat({
 				col: 0,
@@ -1834,6 +1889,78 @@ const FORMS = {
 		b.drift(12, 0, -8, 4, 1);
 		b.open = 0.5;
 		b.rad = 28;
+	}
+};
+// insegne, condotte e macchinari in facciata: solo da guardare, mai dove si passa
+const DECORI = {
+	capsule(b) {
+		b.insegna(5.5, 34.6, 0, [1, 0, 0], 9, 3.4, b.neon);
+		for (const s of [-1, 1]) b.E.beam([4.6, 33.2, s * 3.6], [4.6, 38, s * 3.6], 0.24, 0.24, STEEL);
+		b.insegna(0, 3.6, 5.75, [0, 0, 1], 6, 1.5, ARA);
+		for (let i = 0; i < 9; i++) b.unita(-5.6, 5 + i * 3.1, -3.4 + 6.4 * b.r2(), [-1, 0, 0], 0.8);
+		b.tubo([[-5.8, 0, -5], [-5.8, 32, -5]], 0.2, BRICK);
+	},
+	gradoni(b) {
+		b.insegna(0, 5.35, 36.5, [0, 0, 1], 15, 1.7, b.neon);
+		b.insegna(0, 5.35, -36.5, [0, 0, -1], 15, 1.7, MAG);
+		b.insegna(-14.6, 23.4, 0, [-1, 0, 0], 13, 3.4, b.neon2);
+		b.insegna(21.6, 16.2, 3, [1, 0, 0], 11, 2.6, ARA);
+		for (let k = 1; k < 4; k++) {
+			// macchinari sulle terrazze, addossati al parapetto del piano sopra
+			const f = [36, 28.5, 21, 14][k],
+				y = k * 7.2;
+			for (let i = 0; i < 7; i++) {
+				const s = b.r2() < 0.5 ? -1 : 1,
+					v = (b.r2() * 1.5 - 0.75) * f;
+				if (Math.abs(v) < 3.4) continue;
+				i % 2 ? b.unita(s * f, y + 3.9, v, [s, 0, 0], 1.1) : b.unita(v, y + 3.9, s * f, [0, 0, s], 1.1);
+			}
+		}
+		b.tubo([[36.5, 6.6, -30], [36.5, 6.6, 30]], 0.26, OCRA);
+		b.tubo([[-29, 13.6, -28.9], [22, 13.6, -28.9]], 0.24, BRICK);
+		b.tubo([[-28.9, 0.4, 28.9], [-28.9, 14, 28.9]], 0.3, BONE);
+	},
+	cupola(b) {
+		for (let g = 0; g < 4; g++) {
+			const a = (g * Math.PI) / 2,
+				n = [Math.cos(a), 0, Math.sin(a)];
+			b.insegna(n[0] * 44.3, 10, n[2] * 44.3, n, 12, 1.8, g % 2 ? b.neon : b.neon2);
+		}
+	},
+	lama(b) {
+		for (let i = 0; i < 46; i++) {
+			const s = b.r2() < 0.5 ? -1 : 1;
+			b.unita(-21 + 42 * b.r2(), 9 + 140 * b.r2(), s * 7.1, [0, 0, s], 0.9 + 0.7 * b.r2());
+		}
+		b.tubo([[-22.2, 0, 7.5], [-22.2, 150, 7.5]], 0.34, BRICK);
+		b.tubo([[-21.2, 0, 7.5], [-21.2, 96, 7.5]], 0.24, OCRA);
+		b.tubo([[22.2, 0, -7.5], [22.2, 128, -7.5]], 0.34, TEAL);
+		b.insegna(-8, 44, 7.4, [0, 0, 1], 16, 5, b.neon2);
+		b.insegna(9, 116, -7.4, [0, 0, -1], 18, 6, b.neon);
+		b.insegna(-2.5, 4.9, 7.4, [0, 0, 1], 6, 1.3, b.neon);
+	},
+	disco(b) {
+		b.insegna(8.2, 6.2, 0, [1, 0, 0], 6, 1.6, b.neon2);
+		for (let i = 0; i < 10; i++) {
+			const a = 0.5 + i * 0.6;
+			b.unita(Math.cos(a) * 7.7, 9 + i * 3.7, Math.sin(a) * 7.7, [Math.cos(a), 0, Math.sin(a)], 1);
+		}
+	},
+	hangar(b) {
+		for (const s of [-1, 1]) b.insegna(s * 46.6, 17.6, 0, [s, 0, 0], 15, 3, s > 0 ? b.neon : MAG);
+	},
+	caduto(b) {
+		b.tubo([[-60, 6, 13.7], [30, 6, 13.7]], 0.42, BRICK);
+		b.tubo([[-20, 4.6, 13.6], [62, 4.6, 13.6]], 0.3, OCRA);
+	},
+	chiocciola(b) {
+		for (let i = 0; i < 16; i++) {
+			const a = i * 0.393 + 0.2;
+			b.unita(Math.cos(a) * 28.6, 6 + ((i * 7) % 5) * 7, Math.sin(a) * 28.6, [Math.cos(a), 0, Math.sin(a)], 1.2);
+		}
+		for (const a of [0.7, 2.4, 4.3]) b.tubo([[Math.cos(a) * 29.2, 0, Math.sin(a) * 29.2], [Math.cos(a) * 29.2, 40, Math.sin(a) * 29.2]], 0.34, a > 2 ? OCRA : BRICK);
+		const n = [Math.cos(0.22), 0, Math.sin(0.22)];
+		b.insegna(n[0] * 28.4, 6, n[2] * 28.4, n, 7, 1.6, b.neon2);
 	}
 };
 const lerp2 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];

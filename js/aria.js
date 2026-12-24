@@ -43,6 +43,7 @@ void main(){
   s+=k*w*exp(-t*.022);
  }
  float m=max(dot(D,uSun),0.),ph=.28+.34*m*m+1.1*pow(m,9.);
+ s*=mix(1.,.30,smoothstep(1200.,4000.,z)); // il cielo ha gia la sua foschia dipinta
  gl_FragColor=vec4(ao,s*uD*ph,z,1.);
 }`;
 // aloni attorno alle luci vicine e fascio della torcia: integrale esatto lungo lo sguardo, quindi senza grana

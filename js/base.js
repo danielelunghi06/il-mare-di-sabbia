@@ -768,6 +768,7 @@ void main(){
  float vis=min(terrVis(vW),shad(vW+n*.07*step(2.5,vU.x),n)),ao=max(texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,.30);
  float nl=dot(n,uSun);float wr=max((nl+.22)/1.22,0.);
  vec3 lit=nal(c)*(uSunC*wr*vis+ambient(n)*1.25*ao);
+ {float sk=step(1.5,vU.x)*step(vU.x,2.5);lit+=sk*c*uSunC*vec3(.62,.16,.07)*smoothstep(-.35,.05,nl)*smoothstep(.55,.05,nl)*mix(.35,1.,vis);}
  vec3 H=normalize(uSun+V);float sp=pow(max(dot(n,H),0.),mix(14.,90.,gl))*(.04+.55*gl);lit+=uSunC*sp*vis*max(nl,0.)*2.;
  float fr=pow(1.-max(dot(n,V),0.),3.);lit+=(uSunC*.55*vis*pow(max(dot(-V,uSun),0.),1.5)+uAmbS*.14*ao)*fr*(.35+gl)*(1.-.72*step(2.5,vU.x));lit+=(c+gl*.06)*lights(vW,n);
  #ifdef RAGAZZO

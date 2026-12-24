@@ -61,18 +61,18 @@ void main(){
   float far=1.-smoothstep(120.,420.,dist),th=M==3?.690:M==1?.655:.640;wear=smoothstep(th,th+.012,wf)*far;wed=smoothstep(th-.030,th-.020,wf)*(1.-wear)*far;
   if(M==5)wear=wed=0.;
   vec3 rust=M==1?c*.62:M==3?vec3(.33,.30,.26):mix(vec3(.25,.095,.038),vec3(.36,.155,.06),w2.r);
-  c=mix(c,rust,wear*(M==1?.7:.88));N=mix(N,M==1?N*.66:mix(rust,N*.62,.42),wear*.90);c*=1.-wed*.38;N*=1.-wed*.34;
+  c=mix(c,rust,wear*(M==1?.7:.88)*mix(1.,.45,step(.5,uCol)));N=mix(N,M==1?N*.66:mix(rust,N*.62,.42),wear*.90);c*=1.-wed*.38;N*=1.-wed*.34;
  }
  shine=M==2?1.:M==3?.55:M==1?.0:M==5?.0:.75;shine*=1.-wear;
  // ---- giorno
- vec3 sh=c*vec3(.36,.41,.66)*ac*dir*sk+vec3(.010,.013,.030)*sk,li=c*vec3(1.10,.97,.86)*sc+vec3(.018,.010,0.),hi=min(c*vec3(1.42,1.12,.82)*sc+vec3(.075,.045,.015),1.3);
+ vec3 sh=c*vec3(.36,.41,.66)*ac*dir*sk+vec3(.010,.013,.030)*sk,li=c*vec3(1.07,1.0,.93)*sc+vec3(.014,.010,.004),hi=min(c*vec3(1.36,1.17,.95)*sc+vec3(.070,.050,.025),1.3);
  vec3 cel=mix(mix(sh,li,l1),hi,l2);
- vec3 ps=N*vec3(.345,.375,.505)*ac*dir*sk,pl=N*vec3(1.13,1.02,.90)*sc,ph=min(N*vec3(1.36,1.20,1.0)*sc+.02,1.2),paper=mix(mix(ps,pl,l1),ph,l2);
+ vec3 ps=N*vec3(.345,.375,.505)*ac*dir*sk,pl=N*vec3(1.09,1.02,.93)*sc,ph=min(N*vec3(1.33,1.20,1.03)*sc+.02,1.2),paper=mix(mix(ps,pl,l1),ph,l2);
  // ---- notte: la luna ruota i colori
  float iri=3.30+.75*dot(n,V)+.35*sin(vW.y*.11+vW.x*.05);vec3 lc=lunar(c,iri);
  vec3 nsh=lc*vec3(.12,.15,.29)*dir*sk+vec3(.007,.010,.027)*sk,nli=lc*.62+vec3(.012,.022,.05),nhi=lc*1.05+vec3(.05,.10,.16);
  vec3 nc=mix(mix(nsh,nli,l1),nhi,l2);cel=mix(cel,nc,uNight);
- vec3 pn_=mix(N*vec3(.115,.165,.330)*dir*sk+vec3(.004,.007,.018),N*vec3(.40,.54,.86),l1)+vec3(.035,.06,.09)*l2;pn_=mix(pn_,mix(nsh,lc*.42,l1),.36);paper=mix(paper,pn_,uNight);
+ vec3 pn_=mix(N*vec3(.082,.122,.262)*dir*sk+vec3(.003,.006,.016),N*vec3(.42,.56,.88),l1)+vec3(.035,.06,.09)*l2;pn_=mix(pn_,mix(nsh*.8,lc*.42,l1),.26);paper=mix(paper,pn_,uNight);
  // ---- vetro: riflette il cielo a strisce, come lo si disegna
  if(M==5&&uDet>0.){vec3 R=reflect(-V,n);vec3 sky=mix(fogc(R),uAmbS*.75+uAmbA*.4,smoothstep(.0,.45,R.y))*mix(1.,.55,step(R.y,0.));float fr=.20+.62*pow(1.-max(dot(n,V),0.),2.5);
   float dg=fract((su.x*.8+su.y*1.3)*.21+hs*7.),st=step(.52,dg)*step(dg,.70)+step(.78,dg)*step(dg,.82);vec3 gl=sky*(fr+st*.30)*mix(1.,.55,uIn);cel=mix(cel,cel*.55+gl,1.-uIn*.5);paper=mix(paper,paper*.8+gl*vec3(.92,.96,1.),1.-uIn*.5);}
@@ -96,7 +96,7 @@ void main(){
  float mo=uNight*(.25+.75*l1)*(1.-uIn*.5);vec3 inkc=mix(vec3(.012,.013,.026),mix(vec3(.24,.33,.46),mix(vec3(.10,.85,1.),vec3(1.,.22,.75),smoothstep(-.4,.6,sin(vW.y*.07+vW.x*.04+vW.z*.04))),kn),mo);
  cel=mix(cel,inkc,ink*mix(1.,far,kn)*mix(.95,.80,uNight));float ig=ink*mo*kn*.55*far;
  // ---- luci: accese quando il palazzo ha corrente o e stato capito; di notte ne resta qualcuna fioca, senza colore
- float e=vE.a*16.,al_=max(kn,uPow),re=bld*uNight*step(.52,fract(hs*17.3))*.34*(1.-al_);vec3 en=vE.rgb;float ew=smoothstep(.3,1.,e)*mix(.30,1.,smoothstep(.35,2.2,sz/px)),on=ew*max(al_,re);en=mix(vec3(.95,.72,.42),en,max(al_,1.-bld));
+ float e=vE.a*16.,al_=max(kn,uPow),re=bld*uNight*step(.45,fract(hs*17.3))*.55*(1.-al_);vec3 en=vE.rgb;float ew=smoothstep(.3,1.,e)*mix(.30,1.,smoothstep(.35,2.2,sz/px)),on=ew*max(al_,re);en=mix(vec3(.95,.72,.42),en,max(al_,1.-bld));
  if(dL>0.&&e<.3){on=dL*al_*(.80+.20*sin(uT*.9+dot(floor(su*.4),vec2(2.3,1.7))));en=mix(vec3(.05,.8,1.),vec3(1.,.25,.55),step(.5,fract(sin(dot(floor(su*.4),vec2(12.99,78.23)))*437.58)));}
  vec3 ne=en*1.15+.16;
  cel=mix(cel,uGlowC*1.1+.15,uGlow*max(smoothstep(.3,1.,vE.a*16.),.22));
