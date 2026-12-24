@@ -9,9 +9,10 @@ const ROCK_FS =
  vec3 n=normalize(vN),V=normalize(uCam-vW),g=n;float dist=length(uCam-vW),ao=vO*vO*(3.-2.*vO);ao=max(mix(vO,ao,.4),.035);
  float vis=dot(g,uSun)>0.?shad(vW,g):0.;
  vec3 a=rockAlb(vW,n,dist,smoothstep(.25,.7,vO));
- {float gh=vW.y-gndH(vW.xz);if(gh<3.5){vec4 z=nS(vW.xz*.42+vW.y*.2),y=nS(vW.xz*2.3);float top=.08+.95*z.r*z.r+.22*y.g,s=smoothstep(.10,-.04,gh-top);
-  vec3 sc=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),z.g*.6+y.r*.4);a=mix(a,sc,max(s,smoothstep(top+1.9,top,gh)*.38*smoothstep(.35,.7,y.b)));n=normalize(mix(n,normalize(g+vec3(0.,.9,0.)),s*.8));ao=mix(ao,max(texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,.10)*.95,s);}}
- vec3 c=rockLit(vW,a,n,V,ao,vis);
+ float bn=0.;{float gh=vW.y-gndH(vW.xz);if(gh<3.5){vec4 z=nS(vW.xz*.42+vW.y*.2),y=nS(vW.xz*2.3),x=nS(vW.xz*7.1+vW.y*5.3);float top=.02+.95*z.r*z.r+.30*(y.g-.4)+.22*(x.r-.5),s=smoothstep(.16,-.10,gh-top),L=texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r;
+  vec3 sc=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),z.g*.6+y.r*.4)*(.86+.28*x.g);a=mix(a,sc,max(s,smoothstep(top+1.9,top,gh)*.38*smoothstep(.35,.7,y.b)));n=normalize(mix(n,normalize(g+vec3((x.b-.5)*.5,.9,(x.a-.5)*.5)),s*.8));
+  ao=mix(ao,max(L,.10)*.95,s);bn=L*smoothstep(3.,.2,gh)*smoothstep(-.1,.4,gh)*smoothstep(.45,-.5,g.y);}}
+ vec3 c=rockLit(vW,a,n,V,ao,vis)+a*vec3(.62,.43,.26)*uSunC*max(uSun.y,0.)*bn*.6; // sotto gli sbalzi arriva la luce rimbalzata dalla sabbia
  float T=fogT(vW);c=c*T+fogc(-V)*(1.-T);gl_FragColor=vec4(outc(c),0.);}`;
 
 const rockT = {},

@@ -6,7 +6,7 @@ const PROP_VS = `attribute vec4 aC;varying vec3 vW,vN;varying vec4 vC;varying fl
 #include <common>
 void main(){vec3 o=instanceMatrix[3].xyz;float k=smoothstep(uR,uR*.80,distance(o.xz,uP.xz));vec3 p=position;
  float b=uSway*p.y*p.y;p.x+=b*(sin(uT*1.6+o.x)+.5*sin(uT*3.7+o.z));p.z+=b*(1.1+.8*sin(uT*1.1+o.z*.7));
- vec4 w=instanceMatrix*vec4(p*k,1.);vW=w.xyz;vH=w.y-o.y;vN=mat3(instanceMatrix)*normal;vC=aC;gl_Position=projectionMatrix*viewMatrix*w;}`;
+ vec4 w=instanceMatrix*vec4(p*k,1.);vW=w.xyz;vH=w.y-o.y;vN=mat3(instanceMatrix)*normal;vC=aC;vC.rgb*=.80+.30*fract(sin(dot(floor(o.xz*4.),vec2(12.9898,78.233)))*43758.5);gl_Position=projectionMatrix*viewMatrix*w;}`;
 const PROP_FS =
 	COMMON +
 	`varying vec3 vW,vN;varying vec4 vC;varying float vH;uniform sampler2D uGA,uRA;
@@ -14,6 +14,7 @@ void main(){
  vec3 n=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)n=-n;vec3 a=vC.rgb*vC.rgb;
  float sky=texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,vis=min(terrVis(vW),shad(vW,n)),nz=nS(vW.xz*2.1+vW.y*1.3).r;
  #ifdef SASSO
+ n=normalize(mix(n,normalize(cross(dFdx(vW),dFdy(vW))),.75)); // facce spaccate, non ciottoli
  vec3 an=abs(n);vec2 u=an.y>.6?vW.xz:an.x>an.z?vW.zy:vW.xy;vec3 t=texture2D(uRA,u*.42).rgb;float l=dot(t,vec3(.333))*1.9;a*=mix(1.,l,.85);
  n=normalize(n+(vec3(nS(u.xyy.xy*9.).rg,nS(u*9.).b)-.5)*.35);
  #endif
@@ -42,17 +43,17 @@ function stoneGeo(sd, fl) {
 	// sasso: una sfera scheggiata, piatta sotto
 	const b = new Nat(),
 		r = rng(sd),
-		cut = [...Array(7)].map(() => [nrm([r() - 0.5, r() * 0.9 - 0.25, r() - 0.5]), 0.62 + 0.3 * r()]),
+		cut = [...Array(11)].map(() => [nrm([r() - 0.5, r() * 0.9 - 0.25, r() - 0.5]), 0.56 + 0.32 * r()]),
 		c = [0.4, 0.19, 0.105],
 		d = [0.62, 0.39, 0.24],
 		k = r();
 	b.ball([0, 0.1, 0], 1, {
-		m: 11,
+		m: 14,
 		R: v => {
 			let q = mul(v, 1 + 0.22 * pn(v[0] * 1.3 + sd, v[2] * 1.3 + v[1]));
 			for (const [n, l] of cut) {
 				const e = dot(q, n) - l;
-				if (e > 0) q = mad(q, n, -e * 0.86);
+				if (e > 0) q = mad(q, n, -e);
 			}
 			return [q[0], q[1] * fl, q[2] * (0.72 + 0.3 * k)];
 		},

@@ -228,6 +228,6 @@ void main(){vec3 B=vec3(16.,7.,16.),d=vec3(sin(uT*.21+aS*40.),.35*sin(uT*.33+aS*
 }
 function stepMotes(dt) {
 	const u = air.motes.material.uniforms.uA;
-	u.value = damp(u.value, lerp(0.06, 1, air.dark), 1.5, dt);
+	u.value = damp(u.value, air.dark, 1.5, dt);
 	air.motes.visible = u.value > 0.02 && !arm.on;
 }

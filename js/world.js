@@ -290,7 +290,7 @@ void main(){
   vec2 s=(r1.rg-.5)*a1*1.45+(r2.rg-.5)*a2*.62;s=W*s.x+X*s.y;
   // versanti ripidi: niente increspature, ma colate sottili che scendono col vento
   float sl=(1.-flat_)*smoothstep(.45,.85,abs(dot(normalize(n.xz+1e-4),W)))*(1.-smoothstep(110.,300.,dist)),run=0.;
-  if(sl>.01){sl*=.35+.65*smoothstep(.35,.7,B.a);float b=q.y+.9*sin(q.x*.19)+1.6*(A.b-.5);vec4 u=nS(vec2(b*2.3,q.x*.16)),w=nS(vec2(b*7.1,q.x*.55));run=((u.r-.5)*.8+(w.g-.5)*.9)*sl;s+=X*((u.g-.5)*.12+(w.b-.5)*.16)*sl;}
+  if(sl>.01){sl*=(.35+.65*smoothstep(.35,.7,B.a))*mix(.45,1.,vis)*mix(1.,.6,uNight);float b=q.y+.9*sin(q.x*.19)+1.6*(A.b-.5);vec4 u=nS(vec2(b*2.3,q.x*.16)),w=nS(vec2(b*7.1,q.x*.55));run=((u.r-.5)*.8+(w.g-.5)*.9)*sl;s+=X*((u.g-.5)*.12+(w.b-.5)*.16)*sl;}
   // granelli: visibili solo da vicino
   vec4 G=texture2D(uNoise,p*88./256.),F=texture2D(uNoise,p*211./256.+.37);s+=((G.rg-.5)*.15+(F.rg-.5)*.26)*near;
   m=normalize(m-vec3(s.x,0.,s.y));
@@ -1150,17 +1150,20 @@ function buildDust() {
 			blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 			vertexShader:
 				COMMON +
-				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vA=aA;vW=position;if(aA.y<=0.){vL=0.;vD=vec2(1.,0.);gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}vD=vec2(1.,0.);vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));}}`,
+				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vA=aA;vW=position;if(aA.y<=0.){vL=0.;vD=vec2(1.,0.);gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}vD=vec2(1.,0.);vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));vA.y*=1.-smoothstep(.09,.24,(uCam.y-position.y)/length(uCam-position));} // i veli si vedono di taglio, mai dall alto
+}`,
 			fragmentShader:
 				COMMON +
 				`varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
    if(vA.z>3.5){ // velo strappato dalle creste: allungato lungo il vento
     vec2 w=vec2(q.x,-q.y),g=vec2(dot(w,vD),dot(w,vec2(-vD.y,vD.x)));float n=nS(vec2(g.x*5.,g.y*15.)+vA.w*80.).r*.6+nS(vec2(g.x*14.,g.y*46.)+vA.w*30.).g*.4;a=smoothstep(1.,.10,length(g*vec2(2.05,4.4))+(n-.5)*1.05)*vA.y*smoothstep(7.,32.,length(uCam-vW));c=outc(nal(vec3(.70,.48,.305))*(uAmbA*.55+uAmbT*.55+uAmbS*.15+S*(.34+.42*smoothstep(.22,.75,uEl))+S*.6*sun+lights(vW,vec3(0.,1.,0.))));}
-   else if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*150.+vA.w*50.)*.55+n2(g*67.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+S*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.38*sun+lights(vW,vec3(0.,1.,0.))));}
+   else if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*190.+vA.w*50.)*.55+n2(g*88.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.64,.44,.285))*(.80+.30*f)*(uAmbA*.45+S*(.08+.26*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.30*sun+lights(vW,vec3(0.,1.,0.))));}
    else if(vA.z<.5){float n=nS(gl_PointCoord*5.+vA.w*90.).r*.65+nS(gl_PointCoord*13.+vA.w*40.).g*.35;a=(1.-smoothstep(.10,1.,r+n*.7-.25))*vA.y*nf*(1.-.35*uNight);c=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+S*(.22+.62*smoothstep(.22,.75,uEl))+S*.75*sun+lights(vW,vec3(0.,1.,0.))));}
    else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
    else{float s=max(abs(q.x),abs(q.y))*2.;a=step(s,.96)*vA.y;c=s>.62?vec3(.03,.035,.05):mix(vec3(.15,.95,1.),vec3(1.,.12,.55),step(.5,fract(vA.w*3.)));if(vA.w>.8)c=s>.62?vec3(.03,.035,.05):vec3(1.,.9,.2);}
-   if(a<.01)discard;gl_FragColor=vec4(c,a);}`
+   if(a<.01)discard;
+   if(vA.z<.5||vA.z>3.5){vec3 P=vW+vA.x*(q.x*vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])-q.y*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));a*=smoothstep(-.03,.30,P.y-gndH(P.xz));} // si dissolve dove tocca la sabbia
+   gl_FragColor=vec4(c,a);}`
 		})
 	);
 	m.frustumCulled = false;
@@ -1237,7 +1240,7 @@ function stepDust(dt) {
 			k > 3.5
 				? Math.min(1, t * 6) * (1 - t)
 				: k > 2.5
-					? 0.92 * Math.min(1, t * 16) * Math.min(1, (1 - t) * 1.7)
+					? 0.88 * Math.min(1, t * 16) * Math.pow(1 - t, 1.25)
 					: k < 0.5
 						? 0.34 * Math.min(1, t * 9) * (1 - t) * (1 - t * 0.3)
 						: Math.min(1, l[i] * 6);

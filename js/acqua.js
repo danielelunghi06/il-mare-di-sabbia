@@ -14,6 +14,25 @@ function buildWater() {
 				z = pz + j * 2;
 			GA[gaAt(x, z) + 2] = 255 * (1 - sst(0.5, 1.7, groundAt(x, z) - y + 0.9));
 		}
+	// profondita levigata: la riva segue una curva morbida e non gli spigoli della griglia della sabbia
+	const N = 192,
+		C = (pr * 3.2) / N,
+		q = new Uint8Array(N * N);
+	for (let j = 0; j < N; j++)
+		for (let i = 0; i < N; i++) {
+			let h = 0;
+			for (let b = -1; b < 2; b++)
+				for (let a = -1; a < 2; a++)
+					h +=
+						((2 - Math.abs(a)) *
+							(2 - Math.abs(b)) *
+							groundAt(px + (i + 0.5 - N / 2) * C + a * 0.8, pz + (j + 0.5 - N / 2) * C + b * 0.8)) /
+						16;
+			q[j * N + i] = clamp((y - h + 0.5) / 1.5, 0, 1) * 255;
+		}
+	const tD = new THREE.DataTexture(q, N, N, THREE.RedFormat);
+	tD.minFilter = tD.magFilter = THREE.LinearFilter;
+	tD.needsUpdate = true;
 	const w = (water.m = new THREE.Mesh(
 		new THREE.CircleGeometry(pr * 1.6, 64),
 		new THREE.ShaderMaterial({
@@ -23,6 +42,7 @@ function buildWater() {
 			uniforms: (water.u = {
 				...U,
 				tR: { value: null },
+				tD: { value: tD },
 				uTM: { value: new THREE.Matrix4() },
 				uRK: { value: 0 },
 				uWa: { value: 0 }
@@ -31,9 +51,9 @@ function buildWater() {
 				'varying vec3 vW;varying vec4 vR;uniform mat4 uTM;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=uTM*w;gl_Position=projectionMatrix*viewMatrix*w;}',
 			fragmentShader:
 				COMMON +
-				`varying vec3 vW;varying vec4 vR;uniform sampler2D tR;uniform float uRK,uWa;
+				`varying vec3 vW;varying vec4 vR;uniform sampler2D tR,tD;uniform float uRK,uWa;
 void main(){
- vec3 V=normalize(uCam-vW);vec2 p=vW.xz;float dp=vW.y-gndH(p)+.05*(nS(p*1.9).r-.5);if(dp<=0.)discard;
+ vec3 V=normalize(uCam-vW);vec2 p=vW.xz;float dp=texture2D(tD,(p-uPool.xz)/(uPool.w*3.2)+.5).r*1.5-.55+.04*(nS(p*1.9).r-.5);if(dp<=0.)discard;
  vec4 a=nS(p*.45+vec2(uT*.16,-uT*.10)),b=nS(p*1.25+vec2(-uT*.25,uT*.19)),c=nS(p*3.1+vec2(uT*.38,uT*.31));
  vec2 g=(a.rg-.5)*.55+(b.gb-.5)*.34+(c.br-.5)*.20,d=p-uP.xz;float r=length(d)+.01;g+=d/r*sin(r*8.-uT*7.5)*exp(-r*.75)*uWa*.8;
  vec3 n=normalize(vec3(g.x*.16,1.,g.y*.16));float F=.04+.96*pow(1.-max(dot(n,V),0.),5.);
