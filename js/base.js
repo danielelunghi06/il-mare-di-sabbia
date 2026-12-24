@@ -300,6 +300,8 @@ const U = {
 	uEl: { value: 0.23 },
 	uNight: { value: 0 },
 	uSunK: { value: 1 }, // forza della luce per il disegno a tinte piatte, da 0 a 1
+	uPool: { value: new THREE.Vector4(0, -999, 0, 1) }, // specchio d'acqua: centro, quota, raggio
+	uCau: { value: 0 }, // forza dei riverberi
 	uFill: V3(0.4, 0.4, 0.5), // luce di riempimento: solo per il ragazzo, perche non diventi mai una sagoma nera
 	uSunC: V3(2.15, 1.17, 0.62),
 	uAmbA: V3(0.33, 0.37, 0.6),
@@ -316,7 +318,7 @@ const COMMON = `
 precision highp float; precision highp sampler2D;
 uniform vec3 uSun,uCam,uP,uSunC,uAmbA,uAmbT,uAmbS,uFogA,uFogT; uniform float uT,uFog,uPx,uSat,uNight,uEl,uHB,uSunK; uniform vec4 uHA;
 uniform sampler2D uNM,uHZ,uNoise,uHM,uS0,uS1,uS2,uS1b,uS2b; uniform mat4 uM0,uM1,uM2,uM1b,uM2b; uniform vec2 uSF; uniform float uScr;
-uniform vec4 uLP[6]; uniform vec3 uLC[6]; uniform vec4 uLamp; uniform vec3 uLampD;
+uniform vec4 uLP[6]; uniform vec3 uLC[6]; uniform vec4 uLamp,uPool; uniform float uCau; uniform vec3 uLampD;
 vec3 fogc(vec3 d){float a=acos(clamp(dot(d,uSun),-1.,1.));return mix(uFogA,uFogT,exp(-a*a/.42));}
 float fogT(vec3 p){vec3 d=p-uCam;float L=length(d),hf=95.,dy=d.y;float k=exp(-max(uCam.y-10.,0.)/hf);float q=abs(dy)>.05?(1.-exp(-clamp(dy/hf,-30.,30.)))/(dy/hf):1.;return exp(-uFog*L*clamp(k*q,0.,6.));}
 vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -344,6 +346,7 @@ vec4 nS(vec2 p){vec2 i=floor(p-.5),f=fract(p-.5);f=f*f*(3.-2.*f);return textureL
 float gndH(vec2 p){ // quota della sabbia in un punto del mondo
  vec2 u=clamp((p+${HALF.toFixed(1)})/${CELL.toFixed(8)},0.,${(HN - 1.01).toFixed(2)}),f=floor(u);ivec2 i=ivec2(f);f=u-f;
  return mix(mix(texelFetch(uHM,i,0).r,texelFetch(uHM,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uHM,i+ivec2(0,1),0).r,texelFetch(uHM,i+ivec2(1,1),0).r,f.x),f.y);}
+float cau(vec2 p){vec4 a=nS(p+uT*vec2(.33,.21)),b=nS(p*1.6-uT*vec2(.27,.38));return pow(max(1.-abs(a.r+a.g*.4-b.g-b.b*.4)*2.6,0.),5.);} // riverberi dell'acqua
 vec3 nal(vec3 a){return mix(a,dot(a,vec3(.25,.55,.20))*vec3(.60,.93,1.42),uNight*.62);}
 `;
 // roccia: arenaria stratificata. Fotografia vera per la grana, banchi di colore calcolati, polvere in piano
@@ -366,7 +369,9 @@ vec3 rockAlb(vec3 p,inout vec3 n,float dist,float dust){
 vec3 rockLit(vec3 p,vec3 alb,vec3 n,vec3 V,float ao,float vis){
  float nl=max(dot(n,uSun),0.);vec3 c=nal(alb)*(uSunC*1.15*nl*vis+ambient(n)*1.15*ao);
  float cv=ao*(1.-ao)*4.;c+=alb*vec3(1.,.50,.24)*dot(uSunC,vec3(.333))*.30*cv*(1.-uNight*.75)*(1.-vis*nl*.6);
- c+=alb*lights(p,n);float fr=pow(1.-max(dot(n,V),0.),4.);c+=(uSunC*.10*vis+uAmbS*.05*ao)*fr;return c;}
+ c+=alb*lights(p,n);float fr=pow(1.-max(dot(n,V),0.),4.);c+=(uSunC*.10*vis+uAmbS*.05*ao)*fr;
+ if(uCau>.01){float d=distance(p.xz,uPool.xz),h=p.y-uPool.y;if(d<46.&&h>-.4)c+=alb*(uSunC*.55+uAmbS*.6)*cau(p.xz*.55+vec2(p.y*.42,p.y*.31))*uCau*1.5*smoothstep(46.,8.,d)*smoothstep(26.,1.,h)*(.55-.45*n.y);}
+ return c;}
 `;
 
 // ---------------------------------------------------------------- forme disegnate (spigoli a inchiostro)

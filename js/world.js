@@ -290,6 +290,7 @@ void main(){
   float bk=pow(max(dot(-V,uSun),0.),5.);c+=alb*uSunC*bk*.55*vis*(1.-m.y*.55); // controluce: le creste si accendono
   float sp=texture2D(uNoise,p*29.1/256.).g*texture2D(uNoise,p*18.3/256.+V.xz*.35).b;c+=uSunC*smoothstep(.84,.95,sp)*vis*1.3*(1.-smoothstep(3.,22.,dist));
   c+=alb*lights(vW,m);
+  if(uCau>.01&&ga.b>.02&&vW.y<uPool.y)c+=alb*(uSunC*.7+uAmbS*.7)*cau(p*.8)*uCau*1.6*smoothstep(0.,.35,uPool.y-vW.y);
   // sabbia portata dal vento: fili sottili che corrono a terra
   vec2 w=vec2(dot(p,W),dot(p,X));float ws=smoothstep(.50,.80,n2(vec2(w.x*.10-uT*1.7,w.y*.9+.5*sin(w.x*.12)))*.6+n2(vec2(w.x*.31-uT*3.6,w.y*2.3))*.4);
   ws*=smoothstep(.42,.72,nS(vec2(w.x*.016-uT*.10,w.y*.03)).r)*smoothstep(3.,14.,dist)*(1.-smoothstep(130.,420.,dist))*smoothstep(.35,.85,ga.r);

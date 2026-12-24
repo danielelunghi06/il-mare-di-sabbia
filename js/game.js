@@ -1538,6 +1538,7 @@ function tick(dt) {
 	stepProps();
 	stepLights(dt, hero.board ? hero.dir : camS.yaw);
 	stepAir(dt);
+	stepWater(dt);
 	stepMotes(dt);
 	stepShaft();
 	SFX.amb(
@@ -1668,6 +1669,7 @@ function draw() {
 	paintSky(R, game.repaint);
 	game.repaint = false;
 	drawTrail(R, hero.pos);
+	drawWater(R);
 	R.setRenderTarget(post.main);
 	R.clear();
 	R.render(world.scene, cam);
@@ -2186,6 +2188,7 @@ async function boot(hot) {
 	buildTowers();
 	await pr(0.7);
 	accumula();
+	buildWater();
 	bakeGround(R);
 	buildSand();
 	buildSky(R, mo);

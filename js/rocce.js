@@ -88,45 +88,12 @@ function buildRocks(data) {
 			m.matrixAutoUpdate = false;
 			m.userData.st = true;
 			m.userData.near = r.k === 't5';
+			m.userData.cave = r.k === 'a'; // si specchia nell'acqua
 			world.scene.add(m);
 			world.statics.push(m);
 		}
 	}
-	// lo specchio d'acqua sotto il lucernario di roccia, e il fascio di luce che ci cade dentro
-	const [px, pz, pr] = POOL,
-		y = groundAt(px, pz) + 0.95;
-	for (let j = -14; j <= 14; j++)
-		for (let i = -14; i <= 14; i++) {
-			const x = px + i * 2,
-				z = pz + j * 2,
-				k = gaAt(x, z);
-			GA[k + 2] = 255 * (1 - sst(0.5, 1.7, groundAt(x, z) - y + 0.9));
-		}
-	world.poolY = y;
-	const w = new THREE.Mesh(
-		new THREE.CircleGeometry(pr * 1.5, 40),
-		new THREE.ShaderMaterial({
-			transparent: true,
-			depthWrite: false,
-			...KEEPA,
-			uniforms: { ...U },
-			vertexShader:
-				'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-			fragmentShader:
-				COMMON +
-				`varying vec3 vW;void main(){vec3 V=normalize(uCam-vW);vec2 p=vW.xz;float e=.4;
-    float a=n2(p*1.3+uT*.35)+n2(p*2.9-uT*.5)*.5,b=n2((p+vec2(e,0.))*1.3+uT*.35)+n2((p+vec2(e,0.))*2.9-uT*.5)*.5,c=n2((p+vec2(0.,e))*1.3+uT*.35)+n2((p+vec2(0.,e))*2.9-uT*.5)*.5;vec3 n=normalize(vec3((a-b)*.10,1.,(a-c)*.10));
-    vec3 R=reflect(-V,n);float f=.03+.97*pow(1.-max(dot(n,V),0.),5.);vec2 h=vW.xz+R.xz/max(R.y,.05)*26.;float hole=1.-smoothstep(4.,9.,length(h-vec2(${(ROCKS[0].x - 77).toFixed(1)},${(ROCKS[0].z + 88).toFixed(1)})));
-    vec2 ra=vec2(atan(R.x,R.z)*22.,(R.y+n.x*.6)*34.);float rk=n2(ra)*.6+n2(ra*vec2(3.1,2.3))*.4;vec3 lg=uSunC*.34+uAmbS*.10;vec3 sk=mix(vec3(.46,.19,.075)*(.25+1.1*rk)*lg,(uAmbS*.9+uAmbA*.5),hole);vec3 col=sk*(f*1.2+.16)+lights(vW,n)*vec3(.05,.10,.10)+uSunC*pow(max(dot(R,uSun),0.),220.)*shad(vW,vec3(0.,1.,0.))*2.+lights(vW,n)*.10;
-    float hh=texelFetch(uHM,ivec2((p+${HALF.toFixed(1)})/${CELL.toFixed(6)}),0).r,dp=clamp((vW.y-hh)*.9,0.,1.);gl_FragColor=vec4(outc(col+vec3(.012,.075,.078)*(.25+dot(uAmbS,vec3(.4)))),clamp(.55*dp+f+.15,0.,.96)*smoothstep(.0,.10,dp));}`
-		})
-	);
-	w.rotation.x = -Math.PI / 2;
-	w.position.set(px, y, pz);
-	w.updateMatrixWorld();
-	w.matrixAutoUpdate = false;
-	w.renderOrder = 40;
-	world.scene.add(w);
+	// il fascio di luce che cade dal lucernario: serve solo dove l'aria (aria.js) non puo calcolarlo davvero
 	const b = (world.shaft = new THREE.Mesh(
 		new THREE.CylinderGeometry(1, 1, 1, 28, 1, true),
 		new THREE.ShaderMaterial({
@@ -155,7 +122,7 @@ function stepShaft() {
 		el = SUN[1],
 		A = clamp((el - 0.45) / 0.3, 0, 1) * 0.02;
 	b.material.uniforms.uA.value = A;
-	b.visible = A > 0.001 && Math.hypot(hero.pos.x - T[0], hero.pos.z - T[2]) < 90;
+	b.visible = !air.ok && A > 0.001 && Math.hypot(hero.pos.x - T[0], hero.pos.z - T[2]) < 90;
 	if (!b.visible) return;
 	_q.setFromUnitVectors(UP, _v.set(...SUN));
 	b.matrix.compose(
