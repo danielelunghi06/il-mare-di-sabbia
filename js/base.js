@@ -365,6 +365,7 @@ vec3 rockAlb(vec3 p,inout vec3 n,float dist,float dust){
  vec3 k=mix(vec3(.43,.165,.075),vec3(.70,.385,.205),b1);k=mix(k,vec3(.80,.60,.42),smoothstep(.62,.95,b3)*.75);k=mix(k,vec3(.31,.115,.07),smoothstep(.70,.95,b2)*.55);
  float st=smoothstep(.50,.82,n2(vec2(p.x*.9+p.z*.7,p.y*.035))*.65+n2(vec2(p.x*3.1-p.z*2.7,p.y*.06))*.35)*(1.-smoothstep(.2,.6,n.y));k*=1.-.46*st;
  float l=dot(t,vec3(.333))*1.85,L=dot(T,vec3(.333))*1.85;k*=mix(1.,l,.35+.65*nf)*mix(1.,L*L,.55);k*=.55+.75*smoothstep(.12,.55,ht);
+ if(dist<16.){vec3 e=texture2D(uRA,(w.x>w.y&&w.x>w.z?ux:w.y>w.z?uy:uz)*.61).rgb;k*=mix(1.,.30+dot(e,vec3(.333))*1.30,smoothstep(16.,3.,dist)*.8);} // da vicino serve una grana piu fine
  float du=smoothstep(.58,.86,n.y+.18*(ht-.5))*dust;return mix(k,vec3(.60,.345,.17)*(.85+.3*n2(p.xz*1.7)),du*.85);}
 vec3 rockLit(vec3 p,vec3 alb,vec3 n,vec3 V,float ao,float vis){
  float nl=max(dot(n,uSun),0.);vec3 c=nal(alb)*(uSunC*1.15*nl*vis+ambient(n)*1.15*ao);

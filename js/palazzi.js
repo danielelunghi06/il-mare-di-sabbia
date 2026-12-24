@@ -651,6 +651,7 @@ class Bld {
 					const w = this.W(x, 0, z),
 						k = gaAt(w[0], w[2]);
 					GA[k] = Math.min(GA[k], 255 * (this.open || 0.42));
+					GA[k + 3] = roofA(this.y + d.h);
 				}
 		let h = this.d.h;
 		this.top = h + 14;

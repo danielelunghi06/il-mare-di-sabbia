@@ -7,7 +7,7 @@ const air = {
 	ok: false, // la prova iniziale dice se si puo leggere la profondita
 	f: 1, // quanto se ne vede: scende piano a zero quando il dispositivo non ce la fa
 	dark: 0, // quanto e al chiuso il ragazzo
-	dens: 0.004, // polvere nell'aria
+	dens: new THREE.Vector2(0.0034, 0.095), // polvere nell'aria: fuori e dentro
 	rt: null
 };
 
@@ -21,7 +21,7 @@ float bay(vec2 p){ivec2 i=ivec2(p)&3;int x=i.x^i.y;return (float((x&1)<<3|(i.y&1
 const airFS = (AO, NS) =>
 	COMMON +
 	AIR_LIB +
-	`varying vec2 v;uniform float uD,uVL;
+	`varying vec2 v;uniform vec2 uD;uniform float uVL;uniform sampler2D uGA;
 bool in1(vec3 c){return all(greaterThan(c,vec3(.004)))&&all(lessThan(c,vec3(.996)));}
 void main(){
  vec2 v0=sn(v);float z=Z(v0),j=bay(gl_FragCoord.xy);vec3 p=P(v0,z);
@@ -40,11 +40,11 @@ void main(){
  for(int i=0;i<${NS};i++){
   float f=(float(i)+j)/${NS}.,t=L*f*f,w=2.*f/${NS}.*L;vec3 c=a0+d0*t;float k;
   if(in1(c))k=step(c.z-.0003,textureLod(uS0,c.xy,0.).r);else{c=a1+d1*t;if(in1(c))k=step(c.z-.0006,textureLod(uS1b,c.xy,0.).r);else{c=a2+d2*t;k=in1(c)?step(c.z-.0015,textureLod(uS2b,c.xy,0.).r):1.;}}
-  s+=k*w*exp(-t*.022);
+  vec3 q=uCam+D*t;s+=k*w*exp(-t*.022)*(q.y<textureLod(uGA,(q.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)},0.).a*400.-50.?uD.y:uD.x); // la polvere e fitta solo sotto un tetto
  }
  float m=max(dot(D,uSun),0.),ph=.28+.34*m*m+1.1*pow(m,9.);
  s*=mix(1.,.30,smoothstep(1200.,4000.,z)); // il cielo ha gia la sua foschia dipinta
- gl_FragColor=vec4(ao,s*uD*ph,z,1.);
+ gl_FragColor=vec4(ao,s*ph,z,1.);
 }`;
 // aloni attorno alle luci vicine e fascio della torcia: integrale esatto lungo lo sguardo, quindi senza grana
 const HALO_FS =
@@ -121,7 +121,7 @@ function buildAir(R) {
 		uNF: { value: new THREE.Vector2() },
 		uCW: { value: new THREE.Matrix4() },
 		uE: { value: new THREE.Vector2() },
-		uD: { value: 0 },
+		uD: { value: air.dens },
 		uVL: { value: 90 },
 		uH: { value: 0 }
 	};
@@ -152,11 +152,10 @@ function sizeAir(w, h) {
 	);
 }
 function stepAir(dt) {
-	// al chiuso la polvere e piu densa; dove il dispositivo non ce la fa, l'effetto svanisce piano
+	// dove il dispositivo non ce la fa, l'effetto svanisce piano
 	const g = GA[gaAt(hero.pos.x, hero.pos.z)] / 255;
 	air.dark = hero.indoor ? 1 : hero.pos.y - groundAt(hero.pos.x, hero.pos.z) < 9 ? clamp(1.25 - g * 2.2, 0, 1) : 0;
 	air.f = damp(air.f, game.slow ? 0 : 1, 1.2, dt);
-	air.dens = damp(air.dens, lerp(0.0034, 0.095, air.dark), 1.8, dt);
 }
 function drawAir(R) {
 	// restituisce vero se le carte dell'aria sono pronte per il fotogramma finale
@@ -174,7 +173,6 @@ function drawAir(R) {
 	u.uNF.value.set(cam.near, cam.far);
 	u.uCW.value.copy(cam.matrixWorld);
 	u.uE.value.set(1 / m.width, 1 / m.height);
-	u.uD.value = air.dens;
 	u.uVL.value = lerp(120, 70, air.dark);
 	go(gfx.alta ? air.mat.alta : air.mat.media, air.rt[0]);
 	air.blur.uniforms.tA.value = air.rt[0].texture;

@@ -22,7 +22,7 @@ const TOON_FS =
 	COMMON +
 	`
 precision highp sampler2DArray;
-varying vec3 vW,vN,vC;varying vec4 vQ,vE,vM;uniform float uCol,uBase,uTop,uGlow,uHit,uLine,uPow,uIn,uDet;uniform vec3 uGlowC;uniform sampler2DArray uDT;
+varying vec3 vW,vN,vC;varying vec4 vQ,vE,vM;uniform float uCol,uBase,uTop,uGlow,uHit,uLine,uPow,uIn,uDet;uniform vec3 uGlowC;uniform sampler2D uGA;uniform sampler2DArray uDT;
 vec3 lunar(vec3 c,float a){float l=dot(c,vec3(.34,.44,.22));vec3 d=c-l,k=vec3(.57735);float s=sin(a),q=cos(a);d=d*q+cross(k,d)*s+k*dot(k,d)*(1.-q);return max(l*vec3(.60,.84,1.60)+d*1.3,0.);}
 // tratteggio e retino disegnati SULLA superficie: la grana resta grande uguale a ogni distanza, passando piano da una misura all'altra
 float strp(vec2 u){return smoothstep(.34,.20,abs(fract(u.x+u.y)-.5)*2.);}
@@ -106,8 +106,8 @@ void main(){
  float a=clamp(max(on*clamp(.35+vE.a,0.,1.),max(ig,edge+uGlow*.7))*fT*uSat,0.,1.);
  // ---- la sabbia si accumula contro i muri: vera, non disegnata, con un bordo irregolare
  if(uDet>0.&&vW.y<uBase+16.){float gh=vW.y-gndH(vW.xz),nz=nS(su.xx*vec2(.23,.31)+hs*3.).r*.62+nS(vec2(su.x*.9,3.)).g*.28+nS(su*3.7).b*.10,top=.10+1.15*nz*nz,s=smoothstep(.05,-.03,gh-top)*(1.-smoothstep(.45,.9,-n.y));
-  vec3 sc2=mix(vec3(.45,.255,.13),vec3(.66,.42,.23),nS(su*1.7).r)*(.86+.28*nS(su*31.).g);vec3 up=normalize(n*.6+vec3(0.,1.,0.));
-  vec3 sl=nal(sc2)*(uSunC*1.18*max(dot(up,uSun),0.)*vis+ambient(up)*mix(1.,.45,uIn)*(.55+.45*smoothstep(-.2,.5,gh)))+sc2*lights(vW,up);
+  vec3 sc2=mix(vec3(.43,.25,.135),vec3(.62,.375,.205),nS(su*1.7).r)*(.90+.20*nS(su*31.).g);vec3 up=normalize(n*.25+vec3(0.,1.,0.));
+  vec3 sl=nal(sc2)*(uSunC*1.18*max(dot(up,uSun),0.)*vis+ambient(up)*1.05*max(texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,.10)*(.8+.2*smoothstep(-.2,.5,gh)))+sc2*lights(vW,up);
   float dust=smoothstep(top+2.6,top,gh)*.55*smoothstep(.30,.62,nS(su*vec2(.8,.35)+5.).r+.25*(1.-smoothstep(top,top+1.,gh)))*(1.-an.y*.5);vec3 sg2=outc(sl*T+fc*(1.-T));g=mix(g,sg2,max(s,dust));a*=1.-s;}
  g=mix(g,vec3(1.)-step(.5,g.g)*.96,uHit);
  float l=dot(g,vec3(.333));g=clamp(g+(g-l)*mix(.05,.16,kn),0.,1.);gl_FragColor=vec4(mix(vec3(l),g,uSat),a);

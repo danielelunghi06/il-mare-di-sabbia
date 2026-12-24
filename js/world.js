@@ -6,17 +6,15 @@ world.scene.matrixAutoUpdate = false;
 
 // ---------------------------------------------------------------- altezze
 const GN = 900,
-	GA = new Uint8Array(GN * GN * 4); // carta della luce del cielo (r) e della roccia (g), celle di 2 m
+	GA = new Uint8Array(GN * GN * 4); // celle di 2 m: luce del cielo (r), roccia (g), bagnato (b), quota del tetto dove c'e (a)
+const roofA = y => clamp(((y + 50) / 400) * 255, 1, 255);
 const gaAt = (x, z) => {
 	const i = clamp(((x + HALF) / 2) | 0, 0, GN - 1),
 		j = clamp(((z + HALF) / 2) | 0, 0, GN - 1);
 	return (j * GN + i) * 4;
 };
 async function buildGround(tick, rocks) {
-	for (let i = 0; i < GA.length; i += 4) {
-		GA[i] = 255;
-		GA[i + 3] = 255;
-	}
+	for (let i = 0; i < GA.length; i += 4) GA[i] = 255;
 	for (let j = 0; j < HN; j++) {
 		const z = j * CELL - HALF;
 		for (let i = 0; i < HN; i++) {
@@ -76,6 +74,7 @@ async function buildGround(tick, rocks) {
 				]) {
 					const k = gaAt(r.x + g.o[0] + (i * 2 + u) * 2, r.z + g.o[1] + (j * 2 + v) * 2);
 					GA[k] = A[j * g.n[0] + i];
+					if (r.k === 'a' && GA[k] < 110) GA[k + 3] = roofA(groundAt(r.x, r.z) + 30);
 				}
 	}
 	{
@@ -269,15 +268,18 @@ void main(){
  float T=fogT(vW),rk=ga.g*smoothstep(.90,.72,n.y+.10*(B.r-.5)),vis=terrVis(vW)*shad(vW,n),ao=max(ga.r,.10);
  vec3 c=vec3(0.),sun=uSunC*1.18;
  if(rk<.99){
-  vec3 m=n;float near=1.-smoothstep(3.,20.,dist),flat_=smoothstep(.83,.95,n.y),open=smoothstep(.2,.7,ga.r);
+  vec3 m=n;float near=1.-smoothstep(3.,20.,dist),flat_=smoothstep(.83,.95,n.y),open=mix(.40,1.,smoothstep(.2,.7,ga.r));
   // increspature: la stessa trama a due misure, la grande si legge fino a lontano
   vec2 q=p+4.*vec2(sin(p.y*.027+1.7*sin(p.x*.013)),sin(p.x*.021+1.3*sin(p.y*.017)));q=vec2(dot(q,W),dot(q,X));
   vec4 r1=texture2D(uSR,q/11.),r2=texture2D(uSR,q/67.+.31);
   float a1=flat_*open*(.30+.95*smoothstep(.30,.68,B.g*.65+A.b*.35))*(1.-smoothstep(45.,150.,dist)),a2=flat_*(.35+.65*A.a)*(1.-smoothstep(200.,520.,dist));
   {float lo=mix(.50,1.,smoothstep(.12,.62,uSun.y))*mix(1.,.62,uNight);a1*=lo;a2*=lo;} // con la luce radente bastano pendenze piu dolci
   vec2 s=(r1.rg-.5)*a1*1.45+(r2.rg-.5)*a2*.62;s=W*s.x+X*s.y;
+  // versanti ripidi: niente increspature, ma colate sottili che scendono col vento
+  float sl=(1.-flat_)*smoothstep(.45,.85,abs(dot(normalize(n.xz+1e-4),W)))*(1.-smoothstep(110.,300.,dist)),run=0.;
+  if(sl>.01){sl*=.35+.65*smoothstep(.35,.7,B.a);float b=q.y+.9*sin(q.x*.19)+1.6*(A.b-.5);vec4 u=nS(vec2(b*2.3,q.x*.16)),w=nS(vec2(b*7.1,q.x*.55));run=((u.r-.5)*.8+(w.g-.5)*.9)*sl;s+=X*((u.g-.5)*.12+(w.b-.5)*.16)*sl;}
   // granelli: visibili solo da vicino
-  vec4 G=texture2D(uNoise,p*88./256.);s+=(G.rg-.5)*.34*near;
+  vec4 G=texture2D(uNoise,p*88./256.),F=texture2D(uNoise,p*211./256.+.37);s+=((G.rg-.5)*.15+(F.rg-.5)*.26)*near;
   m=normalize(m-vec3(s.x,0.,s.y));
   float tr=0.;vec2 dp=abs(p-uP.xz);float tm=1.-smoothstep(26.,30.,max(dp.x,dp.y));
   if(tm>0.){vec2 tu=p/64.;const float o1=1./${TR}.;vec2 cc=texture2D(uTrail,tu).rg,x=texture2D(uTrail,tu+vec2(o1,0.)).rg,z=texture2D(uTrail,tu+vec2(0.,o1)).rg;tr=cc.r*tm;
@@ -285,10 +287,10 @@ void main(){
   // colore: ocra e ferro a chiazze larghe, creste chiare, conche scure, granelli scuri nei solchi
   vec3 alb=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),smoothstep(.22,.78,A.r*.45+B.r*.35+C.r*.20));
   alb=mix(alb,alb*vec3(1.06,.84,.68),smoothstep(.48,.80,A.g*.7+B.b*.3)*.75);
-  alb*=.70+.60*g.b;alb*=1.+(r1.b-.5)*.42*a1+(r2.b-.5)*.22*a2;alb*=1.+(G.b-.5)*.46*near;alb*=mix(1.,.80,step(.93,G.a)*near);
-  alb*=1.-.20*tr;alb*=1.-.55*ga.b;
-  float nl=max(dot(m,uSun),0.);
-  c=nal(alb)*(sun*nl*vis+ambient(m)*1.05*ao);
+  alb*=.70+.60*g.b;alb*=1.+(r1.b-.5)*.42*a1+(r2.b-.5)*.22*a2;alb*=1.+((G.b-.5)*.18+(F.b-.5)*.40)*near;alb*=mix(1.,.78,step(.92,F.a)*near);
+  alb*=1.+run*.15;alb*=1.-.20*tr;alb*=1.-.55*ga.b;
+  float nl=max(dot(m,uSun),0.),rl=clamp(1.+((r1.b-.5)*1.25*a1+(r2.b-.5)*.80*a2+run*.22)*(1.-.6*vis*nl),.45,1.5); // in ombra i solchi vedono meno cielo delle creste
+  c=nal(alb)*(sun*nl*vis+ambient(m)*1.05*ao*rl);
   c+=alb*vec3(1.,.70,.48)*dot(uSunC,vec3(.333))*.16*ao*(1.-ao)*4.*(1.-uNight*.75); // luce rimbalzata dove il cielo e coperto
   float bk=pow(max(dot(-V,uSun),0.),5.);c+=alb*uSunC*bk*.55*vis*(1.-m.y*.55); // controluce: le creste si accendono
   float sp=texture2D(uNoise,p*29.1/256.).g*texture2D(uNoise,p*18.3/256.+V.xz*.35).b;c+=uSunC*smoothstep(.84,.95,sp)*vis*1.3*(1.-smoothstep(3.,22.,dist));
@@ -1096,13 +1098,15 @@ function buildDust() {
 			blendDst: THREE.OneMinusSrcAlphaFactor,
 			blendSrcAlpha: THREE.ZeroFactor,
 			blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-			vertexShader: `attribute vec4 aA;varying vec4 vA;varying vec3 vW;uniform float uPx;void main(){vA=aA;vW=position;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);}`,
+			vertexShader:
+				COMMON +
+				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;void main(){vA=aA;vW=position;vL=aA.y>0.&&aA.z<2.9&&(aA.z<1.5||aA.z>2.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);}`,
 			fragmentShader:
 				COMMON +
-				`varying vec4 vA;varying vec3 vW;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
-   if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*88.+vA.w*50.)*.55+n2(g*41.+vA.w*31.)*.45,m=smoothstep(1.,.12,r+(n-.5)*1.25);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.72*m,.98-.60*m,f),m*m*.42)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+uSunC*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+uSunC*.8*sun+lights(vW,vec3(0.,1.,0.))));}
-   else if(vA.z<.5){float n=n2(gl_PointCoord*26.+vA.w*90.);a=(1.-smoothstep(.25,1.,r+n*.45-.2))*vA.y*nf;c=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+uSunC*(.22+.62*smoothstep(.22,.75,uEl))+uSunC*.75*sun+lights(vW,vec3(0.,1.,0.))));}
-   else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+uSunC*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
+				`varying vec4 vA;varying vec3 vW;varying float vL;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
+   if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*88.+vA.w*50.)*.55+n2(g*41.+vA.w*31.)*.45,m=smoothstep(1.,.12,r+(n-.5)*1.25);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.72*m,.98-.60*m,f),m*m*.42)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+S*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.8*sun+lights(vW,vec3(0.,1.,0.))));}
+   else if(vA.z<.5){float n=nS(gl_PointCoord*5.+vA.w*90.).r*.65+nS(gl_PointCoord*13.+vA.w*40.).g*.35;a=(1.-smoothstep(.10,1.,r+n*.7-.25))*vA.y*nf*(1.-.35*uNight);c=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+S*(.22+.62*smoothstep(.22,.75,uEl))+S*.75*sun+lights(vW,vec3(0.,1.,0.))));}
+   else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
    else{float s=max(abs(q.x),abs(q.y))*2.;a=step(s,.96)*vA.y;c=s>.62?vec3(.03,.035,.05):mix(vec3(.15,.95,1.),vec3(1.,.12,.55),step(.5,fract(vA.w*3.)));if(vA.w>.8)c=s>.62?vec3(.03,.035,.05):vec3(1.,.9,.2);}
    if(a<.01)discard;gl_FragColor=vec4(c,a);}`
 		})
