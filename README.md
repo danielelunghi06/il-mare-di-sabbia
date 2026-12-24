@@ -2,7 +2,7 @@
 
 Gioco d'azione ed esplorazione in terza persona, in un deserto con giorno e notte. La natura è realistica, la tecnologia è disegnata come in un anime cyberpunk. Si gioca nel browser, da tablet, computer e telefono.
 
-Versione attuale: quinta beta. Grafica rifatta: luce del giorno e foschia nuove, sabbia con increspature, ombre di contatto, fasci di luce nella polvere, palazzi con materiali diversi, insegne e usura, acqua della grotta con riflesso vero, sassi, arbusti, ossa e rottami, volto del protagonista scolpito. Dal menu di pausa si sceglie tra grafica alta e media.
+Versione attuale: sesta beta. Grafica rifatta: luce del giorno e foschia nuove, sabbia con increspature, ombre di contatto, fasci di luce nella polvere, palazzi con materiali diversi, insegne e usura, acqua della grotta con riflesso vero, sassi, arbusti, ossa e rottami, volto del protagonista scolpito. Dal menu di pausa si sceglie tra grafica alta e media.
 
 ## Provarlo sul proprio computer
 
