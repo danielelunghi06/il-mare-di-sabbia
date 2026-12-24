@@ -2308,6 +2308,7 @@ async function boot(hot) {
 		$('anew').hidden = false;
 	}
 	game.title = true;
+	R.compile(world.scene, cam); // tutti i materiali subito: niente scatti la prima volta che compare qualcosa
 	tick(0.016);
 	draw();
 	await pr(1);

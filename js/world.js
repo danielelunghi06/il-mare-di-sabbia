@@ -1,7 +1,7 @@
 // Il luogo: dune, montagne ai margini, cielo che gira tra giorno e notte, luna spezzata, porta ad anello, ombre, tracce, polvere.
 'use strict';
 
-const world = { scene: new THREE.Scene(), chunks: [], towers: [], far: null, lights: [], statics: [] };
+const world = { scene: new THREE.Scene(), chunks: [], towers: [], lights: [], statics: [] };
 world.scene.matrixAutoUpdate = false;
 
 // ---------------------------------------------------------------- altezze
@@ -293,7 +293,7 @@ void main(){
   float bk=pow(max(dot(-V,uSun),0.),5.);c+=alb*uSunC*bk*.55*vis*(1.-m.y*.55); // controluce: le creste si accendono
   float sp=texture2D(uNoise,p*29.1/256.).g*texture2D(uNoise,p*18.3/256.+V.xz*.35).b;c+=uSunC*smoothstep(.84,.95,sp)*vis*1.3*(1.-smoothstep(3.,22.,dist));
   c+=alb*lights(vW,m);
-  if(uCau>.01&&ga.b>.02&&vW.y<uPool.y)c+=alb*(uSunC*.7+uAmbS*.7)*cau(p*.8)*uCau*1.6*smoothstep(0.,.35,uPool.y-vW.y);
+  if(uCau>.01&&ga.b>.02&&vW.y<uPool.y)c+=alb*(uSunC*.7+uAmbS*.7)*cau(p*1.05)*uCau*1.15*smoothstep(0.,.35,uPool.y-vW.y);
   // sabbia portata dal vento: fili sottili che corrono a terra
   vec2 w=vec2(dot(p,W),dot(p,X));float ws=smoothstep(.50,.80,n2(vec2(w.x*.10-uT*1.7,w.y*.9+.5*sin(w.x*.12)))*.6+n2(vec2(w.x*.31-uT*3.6,w.y*2.3))*.4);
   ws*=smoothstep(.42,.72,nS(vec2(w.x*.016-uT*.10,w.y*.03)).r)*smoothstep(3.,14.,dist)*(1.-smoothstep(130.,420.,dist))*smoothstep(.35,.85,ga.r);
@@ -360,30 +360,33 @@ function buildSand() {
 		}
 	world.geo = geo;
 	{
-		// dune lontane, specchiate oltre il bordo
-		const p = [],
-			ix = [],
-			n = 241,
-			c = 15.6;
+		// dune lontane, specchiate oltre il bordo: a riquadri, cosi si disegna solo quello che si guarda
+		const n = 241,
+			c = 15.6,
+			p = [],
+			G = {};
 		for (let j = 0; j < n; j++)
 			for (let i = 0; i < n; i++) {
 				const x = (i - 120) * c,
 					z = (j - 120) * c;
 				p.push(x, Math.max(Math.abs(x), Math.abs(z)) < HALF - 4 ? -30 : 0, z);
 			}
+		const pos = new THREE.BufferAttribute(new Float32Array(p), 3);
 		for (let j = 0; j < n - 1; j++)
 			for (let i = 0; i < n - 1; i++) {
 				const a = j * n + i;
 				if (Math.max(Math.abs((i - 119.5) * c), Math.abs((j - 119.5) * c)) < HALF - 34) continue;
-				ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+				(G[((i / 48) | 0) * 5 + ((j / 48) | 0)] ??= []).push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
 			}
-		const g = new THREE.BufferGeometry();
-		g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
-		g.setIndex(ix);
-		const m = new THREE.Mesh(g, mat);
-		m.frustumCulled = false;
-		world.scene.add(m);
-		world.far = m;
+		for (const k in G) {
+			const g = new THREE.BufferGeometry(),
+				m = new THREE.Mesh(g, mat);
+			g.setAttribute('position', pos);
+			g.setIndex(G[k]);
+			g.boundingSphere = new THREE.Sphere(new THREE.Vector3((((k / 5) | 0) * 48 - 96) * c, 25, ((k % 5) * 48 - 96) * c), 545);
+			m.matrixAutoUpdate = false;
+			world.scene.add(m);
+		}
 	}
 }
 const _fr = new THREE.Frustum(),
@@ -887,11 +890,13 @@ function castShadow(renderer, c, i, p) {
 		renderer.autoClear = false;
 		for (const [f, m] of [
 			[o => sk && o === hero.skin, depthSk],
-			[o => o.userData.inst && o.count > 0, depthProp]
+			[o => o.userData.near > 0 && o.userData.inst, depthProp]
 		]) {
 			for (const o of sc.children) o.visible = !!f(o);
 			sc.overrideMaterial = m;
+			if (m === depthProp) for (const o of props.K) [o.count, o.userData.near] = [o.userData.near, o.count];
 			renderer.render(sc, k);
+			if (m === depthProp) for (const o of props.K) [o.count, o.userData.near] = [o.userData.near, o.count];
 		}
 		renderer.autoClear = ac;
 	}

@@ -87,8 +87,8 @@ function twig(b, o, d, l, w, lv, r, col) {
 function shrubGeo(sd) {
 	const b = new Nat(),
 		r = rng(sd);
-	for (let i = 0; i < 8; i++) {
-		const a = (i / 8) * TAU + r(),
+	for (let i = 0; i < 6; i++) {
+		const a = (i / 6) * TAU + r(),
 			t = 0.45 + 0.75 * r();
 		twig(b, [Math.cos(a) * 0.05, -0.05, Math.sin(a) * 0.05], nrm([Math.cos(a) * t, 0.75, Math.sin(a) * t]), 0.3 + 0.2 * r(), 0.017, 2, r, u =>
 			mix3([0.16, 0.095, 0.05], [0.42, 0.3, 0.17], u)
@@ -319,23 +319,29 @@ function stepProps() {
 	if (Math.hypot(x - at[0], z - at[1]) < 5) return;
 	at[0] = x;
 	at[1] = z;
-	for (const k of K) k.count = 0;
-	const lim = gfx.alta ? 1 : 0.55;
+	const lim = gfx.alta ? 1 : 0.55,
+		L = [];
 	for (let j = Math.floor((z - R) / B); j <= Math.floor((z + R) / B); j++)
 		for (let i = Math.floor((x - R) / B); i <= Math.floor((x + R) / B); i++) {
 			const key = i * 1000 + j;
 			let c = cells.get(key);
 			if (!c) cells.set(key, (c = propCell(i, j)));
-			c.forEach(([k, px, py, pz, a, s, n], q) => {
-				const m = K[k],
-					d = Math.hypot(px - x, pz - z);
-				if (d > R + 6 || m.count >= m.instanceMatrix.count || (lim < 1 && q % 9 >= 5) || (s < 0.09 && d > 30)) return;
-				_q.setFromUnitVectors(UP, _v.set(n[0] * 0.8, n[1], n[2] * 0.8).normalize());
-				_pq.setFromAxisAngle(UP, a);
-				_pm.compose(_v.set(px, py, pz), _q.multiply(_pq), _ps.setScalar(s));
-				m.setMatrixAt(m.count++, _pm);
+			c.forEach((o, q) => {
+				const d = Math.hypot(o[1] - x, o[3] - z);
+				if (d < R + 6 && !(lim < 1 && q % 9 >= 5) && !(o[5] < 0.09 && d > 30)) L.push([d, o]);
 			});
 		}
+	L.sort((a, b) => a[0] - b[0]); // i vicini per primi: solo loro fanno ombra
+	for (const k of K) k.count = k.userData.near = 0;
+	for (const [d, [k, px, py, pz, a, s, n]] of L) {
+		const m = K[k];
+		if (m.count >= m.instanceMatrix.count) continue;
+		_q.setFromUnitVectors(UP, _v.set(n[0] * 0.8, n[1], n[2] * 0.8).normalize());
+		_pq.setFromAxisAngle(UP, a);
+		_pm.compose(_v.set(px, py, pz), _q.multiply(_pq), _ps.setScalar(s));
+		m.setMatrixAt(m.count++, _pm);
+		if (d < 34) m.userData.near = m.count;
+	}
 	for (const k of K) {
 		k.visible = k.count > 0;
 		k.instanceMatrix.needsUpdate = true;

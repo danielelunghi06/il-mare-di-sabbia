@@ -2209,7 +2209,7 @@ function bldRay(a, e) {
 }
 function stepLifts(dt) {
 	for (const b of blds) {
-		if (b.int) b.int.visible = Math.hypot(hero.pos.x - b.d.x, hero.pos.z - b.d.z) < (b.int.visible ? 250 : 225);
+		if (b.int) b.int.visible = Math.hypot(hero.pos.x - b.d.x, hero.pos.z - b.d.z) < (b.int.visible ? 190 : 170);
 		for (const l of b.li) {
 			const on = hero.surf && hero.surf.l === l && hero.ground,
 				pow = b.tw.pow >= 0.5;
