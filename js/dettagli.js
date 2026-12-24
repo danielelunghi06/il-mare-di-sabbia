@@ -347,3 +347,65 @@ function stepProps() {
 		k.instanceMatrix.needsUpdate = true;
 	}
 }
+
+// ---------------------------------------------------------------- trombe di sabbia: due colonne lontane che attraversano il deserto di giorno. Solo da vedere
+const whirl = [];
+function buildWhirls() {
+	const g = new THREE.CylinderGeometry(1, 0.22, 1, 22, 16, true);
+	g.translate(0, 0.5, 0);
+	for (let i = 0; i < 2; i++) {
+		const u = { ...U, uA: { value: 0 }, uS: { value: i * 40 } },
+			m = new THREE.Mesh(
+				g,
+				new THREE.ShaderMaterial({
+					transparent: true,
+					depthWrite: false,
+					side: THREE.DoubleSide,
+					...KEEPA,
+					uniforms: u,
+					vertexShader:
+						'uniform float uT,uS;varying vec3 vW,vN;varying vec2 vU;void main(){vU=uv;vec4 w=modelMatrix*vec4(position,1.);float h=uv.y;w.x+=sin(uT*.35+h*3.1+uS)*7.*h+sin(uT*.9+h*7.)*1.6*h;w.z+=cos(uT*.31+h*2.7+uS)*7.*h;vW=w.xyz;vN=normalize(mat3(modelMatrix)*vec3(normal.x,0.,normal.z));gl_Position=projectionMatrix*viewMatrix*w;}',
+					fragmentShader:
+						COMMON +
+						`varying vec3 vW,vN;varying vec2 vU;uniform float uA,uS;void main(){vec3 V=normalize(uCam-vW);float f=pow(abs(dot(normalize(vN),V)),1.6);
+ vec2 q=vec2(vU.x*9.+vU.y*2.5-uT*.55+uS,vU.y*7.-uT*.5);float n=vnoise(q)*.65+vnoise(q*2.6+4.)*.35;float a=f*smoothstep(.22,.75,n)*smoothstep(1.,.45,vU.y)*mix(1.,.75,vU.y)*smoothstep(0.,.04,vU.y)*uA;
+ vec3 c=nal(vec3(.56,.365,.215))*(uSunC*(.40+.35*n+.6*pow(max(dot(-V,uSun),0.),4.))+uAmbA*.8+uAmbS*.3);float T=fogT(vW);gl_FragColor=vec4(outc(c*T+fogc(-V)*(1.-T)),a*.88);}`.replace(
+							/vnoise\(([^()]+)\)/g,
+							'nS($1).r'
+						)
+				})
+			);
+		m.frustumCulled = false;
+		m.renderOrder = 45;
+		m.matrixAutoUpdate = false;
+		m.visible = false;
+		world.scene.add(m);
+		whirl.push({ m, u, t: i ? -60 : 0, L: 0 });
+	}
+}
+function stepWhirls(dt) {
+	const day = sst(6, 16, clock.el);
+	for (const w of whirl) {
+		w.t += dt;
+		if (w.t > w.L) {
+			// ricomincia altrove, mai addosso al ragazzo
+			const a = Math.random() * TAU,
+				d = 170 + 190 * Math.random();
+			w.L = 45 + 40 * Math.random();
+			w.t = 0;
+			w.x = clamp(hero.pos.x + Math.cos(a) * d, -720, 720);
+			w.z = clamp(hero.pos.z + Math.sin(a) * d, -720, 720);
+			w.h = 55 + 50 * Math.random();
+			w.r = 7 + 6 * Math.random();
+			w.ok = w.t < 0 || !blds.some(b => Math.hypot(b.d.x - w.x, b.d.z - w.z) < b.d.r * 2 + 60);
+		}
+		const k = w.t < 0 || !w.ok ? 0 : sst(0, 9, w.t) * sst(w.L, w.L - 9, w.t) * day * sst(45, 95, Math.hypot(w.x - hero.pos.x, w.z - hero.pos.z));
+		w.u.uA.value = k;
+		w.m.visible = k > 0.01 && !arm.on;
+		if (!w.m.visible) continue;
+		w.x += WIND[0] * 1.3 * dt;
+		w.z += WIND[2] * 1.3 * dt;
+		w.m.matrix.makeScale(w.r, w.h, w.r).setPosition(w.x, groundAt(w.x, w.z) - 1, w.z);
+		w.m.matrixWorld.copy(w.m.matrix);
+	}
+}

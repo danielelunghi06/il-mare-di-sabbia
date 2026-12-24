@@ -1097,13 +1097,24 @@ function drawLens(R) {
 	R.autoClear = a;
 }
 
+// i propulsori illuminano la sabbia sotto la tavola
+const boardL = { p: [0, 0, 0], c: [0.1, 1.1, 1.5], r: 6.5, on: 0 };
+function stepBoardLight(dt) {
+	const h = hero,
+		C = JETC[ride.lv || (ride.boost > 0.8 ? 2 : 0)];
+	boardL.on = damp(boardL.on, h.board && ride.wipe <= 0 ? 0.32 + 0.5 * U.uNight.value + 0.5 * air.dark + (ride.boost > 0 ? 0.6 : 0) : 0, 9, dt);
+	boardL.p = [h.pos.x - Math.sin(h.dir || 0) * 0.7, h.pos.y + 0.45, h.pos.z - Math.cos(h.dir || 0) * 0.7];
+	for (let i = 0; i < 3; i++) boardL.c[i] = damp(boardL.c[i], C[i] * 1.5, 10, dt);
+}
 function buildRide() {
+	world.lights.push(boardL);
 	buildWake();
 	buildJets();
 	buildGrit();
 	buildLens();
 }
 function stepRide(dt) {
+	stepBoardLight(dt);
 	stepWake(dt);
 	stepJets(dt);
 	stepGrit();

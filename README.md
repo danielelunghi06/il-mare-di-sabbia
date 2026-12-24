@@ -2,7 +2,7 @@
 
 Gioco d'azione ed esplorazione in terza persona, in un deserto con giorno e notte. La natura è realistica, la tecnologia è disegnata come in un anime cyberpunk. Si gioca nel browser, da tablet, computer e telefono.
 
-Versione attuale: quarta beta. Protagonista ridisegnato (cappotto indaco, manica meccanica, anello sulla schiena con un segmento per ogni innesto capito), palazzi che non lampeggiano più, armeria con sei armi in due forme e sette anime da combinare. In armeria le armi si guardano soltanto: in combattimento si usa ancora la lama di partenza.
+Versione attuale: quinta beta. Grafica rifatta: luce del giorno e foschia nuove, sabbia con increspature, ombre di contatto, fasci di luce nella polvere, palazzi con materiali diversi, insegne e usura, acqua della grotta con riflesso vero, sassi, arbusti, ossa e rottami, volto del protagonista scolpito. Dal menu di pausa si sceglie tra grafica alta e media.
 
 ## Provarlo sul proprio computer
 
@@ -14,8 +14,24 @@ python3 -m http.server 8000
 
 Poi si apre `http://localhost:8000`.
 
+## Com'è diviso il codice
+
+Tutto è scritto a mano e si carica così com'è, senza passaggi di costruzione.
+
+* `js/base.js` matematica, terreno, luce comune, costruttori di forme
+* `js/disegno.js` il disegno della tecnologia: materiali, inchiostro, usura
+* `js/world.js` dune, cielo, ombre, tracce, polvere
+* `js/rocce.js`, `js/acqua.js` montagne, grotte e lo specchio d'acqua
+* `js/palazzi.js` gli undici palazzi e quello che contengono
+* `js/dettagli.js` sassi, arbusti, ossa, rottami, trombe di sabbia
+* `js/resa.js`, `js/aria.js` fotogramma finale, ombre di contatto, fasci di luce
+* `js/hero.js`, `js/tavola.js`, `js/beasts.js`, `js/armi.js`, `js/sound.js` protagonista, tavola, animali, armeria, suoni
+* `js/game.js` regole, comandi, telecamera, schermate, salvataggio
+
 ## Materiali di altri
 
 * three.js r128, licenza MIT (`lib/three-LICENSE.txt`)
 * Carattere Chakra Petch, licenza OFL (`font/chakra-petch-LICENSE.txt`)
 * Grana della roccia: ambientCG Rock023, CC0
+
+La trama della sabbia (`data/sabbia.jpg`) è nostra: nasce da una simulazione del vento sui granelli.

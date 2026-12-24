@@ -12,7 +12,23 @@ const STEEL = [0.16, 0.19, 0.26],
 	NAVY = [0.07, 0.11, 0.2],
 	OCRA = [0.72, 0.46, 0.06],
 	LILLA = [0.36, 0.22, 0.5];
-const sandMat = () => blds.sand || (blds.sand = natMat({ bump: 40 }));
+// cumuli di sabbia dentro i palazzi: stessa sabbia di fuori, stessi colori e stesse increspature
+const sandMat = () =>
+	blds.sand ||
+	(blds.sand = new THREE.ShaderMaterial({
+		uniforms: U,
+		vertexShader:
+			'varying vec3 vW,vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
+		fragmentShader:
+			COMMON +
+			`varying vec3 vW,vN;uniform sampler2D uGA,uSR;
+void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);float dist=length(uCam-vW),near=1.-smoothstep(3.,20.,dist);vec2 p=vW.xz;
+ vec4 B=nS(p*.13+7.),G=mix(texture2D(uNoise,vec2(p.x+p.y,vW.y)*88./256.),texture2D(uNoise,p*88./256.),smoothstep(.45,.7,n.y)),r=texture2D(uSR,p/9.);float a=smoothstep(.72,.95,n.y)*.8;vec3 m=normalize(n-vec3((r.r-.5)*a+(G.r-.5)*.34*near,0.,(r.g-.5)*a+(G.g-.5)*.34*near));
+ vec3 alb=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),smoothstep(.2,.8,B.r*.6+nS(p*.9).g*.4))*(1.+(r.b-.5)*.4*a)*(1.+(G.b-.5)*.46*near);
+ float ao=max(texture2D(uGA,(p+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,.12),vis=shad(vW,n);
+ vec3 c=nal(alb)*(uSunC*1.18*max(dot(m,uSun),0.)*vis+ambient(m)*1.05*ao)+alb*vec3(1.,.70,.48)*dot(uSunC,vec3(.333))*.16*ao*(1.-ao)*4.*(1.-uNight*.75)+alb*lights(vW,m);
+ float T=fogT(vW);gl_FragColor=vec4(outc(c*T+fogc(-V)*(1.-T)),0.);}`
+	}));
 
 class Bld {
 	constructor(d, i) {

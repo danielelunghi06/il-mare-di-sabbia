@@ -1541,6 +1541,7 @@ function tick(dt) {
 	}
 	stepCam(dt);
 	stepProps();
+	stepWhirls(dt);
 	stepLights(dt, hero.board ? hero.dir : camS.yaw);
 	stepAir(dt);
 	stepWater(dt);
@@ -2215,6 +2216,7 @@ async function boot(hot) {
 	buildGate();
 	buildItems();
 	buildProps();
+	buildWhirls();
 	for (const q of items)
 		if ((s0.it || []).includes(q.key)) {
 			q.got = true;
