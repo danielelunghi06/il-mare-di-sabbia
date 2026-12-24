@@ -163,35 +163,52 @@ const b64u8 = s => {
 	return a;
 };
 
+const WN = nrm([WIND[0], 0, WIND[2]]), // direzione del vento a terra: la trama delle increspature ci si orienta
+	TR = 2048; // lato della carta delle tracce
 const SAND_FS =
 	COMMON +
 	ROCK_GL +
 	`
-varying vec3 vW;uniform sampler2D uTrail,uGA;
-float L(vec2 p){return textureLod(uNoise,p/256.,0.).r;}
-float rip(vec2 p,float w){return sin(p.y*15.5+w*9.+.9*sin(p.x*1.1+w*4.));}
+varying vec3 vW;uniform sampler2D uTrail,uGA,uSR;
+const vec2 W=vec2(${WN[0].toFixed(5)},${WN[2].toFixed(5)}),X=vec2(-W.y,W.x);
 void main(){
- vec3 V=normalize(uCam-vW);float dist=length(uCam-vW);vec4 g=texture2D(uNM,wuv(vW)),ga=texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)});
- vec3 n=vec3(g.r*2.-1.,0.,g.g*2.-1.);if(abs(vW.x)>${HALF.toFixed(1)})n.x=-n.x;if(abs(vW.z)>${HALF.toFixed(1)})n.z=-n.z;n.y=sqrt(max(1.-n.x*n.x-n.z*n.z,.04));vec2 p=vW.xz;
- float T=fogT(vW);vec3 o;float rk=ga.g*smoothstep(.90,.72,n.y+.10*(n2(p*.16)-.5));
- float vis=terrVis(vW)*shad(vW,n),ao=max(ga.r,.13);
- vec3 c=vec3(0.);
- if(rk<.99){vec3 m=n;
- float rf=(1.-smoothstep(4.,34.,dist))*smoothstep(.72,.93,n.y)*(.42+.58*smoothstep(.34,.66,n2(p*.075+7.)))*smoothstep(.25,.7,ga.r),r0=0.;
- if(rf>.004){float e=.022,w=L(p*.22)+L(p*.09+40.)*1.6;r0=rip(p,w);float rx=rip(p+vec2(e,0.),L((p+vec2(e,0.))*.22)+L((p+vec2(e,0.))*.09+40.)*1.6)-r0,rz=rip(p+vec2(0.,e),L((p+vec2(0.,e))*.22)+L((p+vec2(0.,e))*.09+40.)*1.6)-r0;m=normalize(m-vec3(rx,0.,rz)*.54*rf);}
- float gf=1.-smoothstep(2.,16.,dist),a0=.5;if(gf>0.){vec2 gq=p*95.;a0=L(gq);float ax=L(gq+vec2(1.,0.)),az=L(gq+vec2(0.,1.));m=normalize(m-vec3(ax-a0,0.,az-a0)*.20*gf);}
- float tr=0.;vec2 dp=abs(p-uP.xz);float tm=1.-smoothstep(26.,30.,max(dp.x,dp.y));
- if(tm>0.){vec2 tu=p/64.;const float o1=1./1024.;vec2 cc=texture2D(uTrail,tu).rg,x=texture2D(uTrail,tu+vec2(o1,0.)).rg,z=texture2D(uTrail,tu+vec2(0.,o1)).rg;tr=cc.r*tm;vec2 gd=vec2((x.g-x.r)-(cc.g-cc.r),(z.g-z.r)-(cc.g-cc.r))*tm;m=normalize(m-vec3(gd.x,0.,gd.y)*2.1);}
- float m1=n2(p*.05)*.5+n2(p*.21)*.3+n2(p*1.3)*.2;vec3 alb=mix(vec3(.49,.285,.150),vec3(.74,.490,.280),smoothstep(.28,.72,m1));alb*=.93+.14*mix(.5,a0,gf);alb*=1.-.22*tr;alb*=1.+.05*r0*rf;alb*=.86+.28*g.b;
- float wet=ga.b;alb*=1.-.55*wet;
- float nl=max(dot(m,uSun),0.);c=nal(alb)*(uSunC*1.18*nl*vis+ambient(m)*1.02*ao);c+=alb*vec3(1.,.66,.44)*dot(uSunC,vec3(.333))*.13*ao*(1.-ao)*4.*(1.-uNight*.75);
- float bk=pow(max(dot(-V,uSun),0.),6.);c+=alb*uSunC*bk*.35*vis*(1.-m.y*.6);
- float sp=texture2D(uNoise,p*9.7/256.*3.).g*texture2D(uNoise,p*6.1/256.*3.+V.xz*.35).b;c+=uSunC*smoothstep(.86,.95,sp)*vis*1.6*(1.-smoothstep(3.,20.,dist));
- c+=alb*lights(vW,m);}
+ vec3 V=normalize(uCam-vW);float dist=length(uCam-vW);vec2 p=vW.xz;
+ vec4 g=texture2D(uNM,wuv(vW)),ga=texture2D(uGA,(p+${HALF.toFixed(1)})/${SIZE.toFixed(1)});
+ vec3 n=vec3(g.r*2.-1.,0.,g.g*2.-1.);if(abs(p.x)>${HALF.toFixed(1)})n.x=-n.x;if(abs(p.y)>${HALF.toFixed(1)})n.z=-n.z;n.y=sqrt(max(1.-n.x*n.x-n.z*n.z,.04));
+ vec4 A=nS(p*.021),B=nS(p*.13+7.),C=texture2D(uNoise,p*.9/256.);
+ float T=fogT(vW),rk=ga.g*smoothstep(.90,.72,n.y+.10*(B.r-.5)),vis=terrVis(vW)*shad(vW,n),ao=max(ga.r,.10);
+ vec3 c=vec3(0.),sun=uSunC*1.18;
+ if(rk<.99){
+  vec3 m=n;float near=1.-smoothstep(3.,20.,dist),flat_=smoothstep(.83,.95,n.y),open=smoothstep(.2,.7,ga.r);
+  // increspature: la stessa trama a due misure, la grande si legge fino a lontano
+  vec2 q=p+4.*vec2(sin(p.y*.027+1.7*sin(p.x*.013)),sin(p.x*.021+1.3*sin(p.y*.017)));q=vec2(dot(q,W),dot(q,X));
+  vec4 r1=texture2D(uSR,q/11.),r2=texture2D(uSR,q/67.+.31);
+  float a1=flat_*open*(.30+.95*smoothstep(.30,.68,B.g*.65+A.b*.35))*(1.-smoothstep(45.,150.,dist)),a2=flat_*(.35+.65*A.a)*(1.-smoothstep(200.,520.,dist));
+  vec2 s=(r1.rg-.5)*a1*1.45+(r2.rg-.5)*a2*.62;s=W*s.x+X*s.y;
+  // granelli: visibili solo da vicino
+  vec4 G=textureLod(uNoise,p*88./256.,0.);s+=(G.rg-.5)*.34*near;
+  m=normalize(m-vec3(s.x,0.,s.y));
+  float tr=0.;vec2 dp=abs(p-uP.xz);float tm=1.-smoothstep(26.,30.,max(dp.x,dp.y));
+  if(tm>0.){vec2 tu=p/64.;const float o1=1./${TR}.;vec2 cc=texture2D(uTrail,tu).rg,x=texture2D(uTrail,tu+vec2(o1,0.)).rg,z=texture2D(uTrail,tu+vec2(0.,o1)).rg;tr=cc.r*tm;
+   vec2 gd=vec2((x.g-x.r)-(cc.g-cc.r),(z.g-z.r)-(cc.g-cc.r))*tm*2.4;gd/=1.+length(gd)*.9;m=normalize(m-vec3(gd.x,0.,gd.y));}
+  // colore: ocra e ferro a chiazze larghe, creste chiare, conche scure, granelli scuri nei solchi
+  vec3 alb=mix(vec3(.415,.232,.118),vec3(.690,.440,.240),smoothstep(.22,.78,A.r*.45+B.r*.35+C.r*.20));
+  alb=mix(alb,alb*vec3(1.06,.84,.68),smoothstep(.48,.80,A.g*.7+B.b*.3)*.75);
+  alb*=.70+.60*g.b;alb*=1.+(r1.b-.5)*.42*a1+(r2.b-.5)*.22*a2;alb*=1.+(G.b-.5)*.46*near;alb*=mix(1.,.80,step(.93,G.a)*near);
+  alb*=1.-.20*tr;alb*=1.-.55*ga.b;
+  float nl=max(dot(m,uSun),0.);
+  c=nal(alb)*(sun*nl*vis+ambient(m)*1.05*ao);
+  c+=alb*vec3(1.,.60,.36)*dot(uSunC,vec3(.333))*.16*ao*(1.-ao)*4.*(1.-uNight*.75); // luce rimbalzata dove il cielo e coperto
+  float bk=pow(max(dot(-V,uSun),0.),5.);c+=alb*uSunC*bk*.55*vis*(1.-m.y*.55); // controluce: le creste si accendono
+  float sp=texture2D(uNoise,p*29.1/256.).g*texture2D(uNoise,p*18.3/256.+V.xz*.35).b;c+=uSunC*smoothstep(.84,.95,sp)*vis*1.3*(1.-smoothstep(3.,22.,dist));
+  c+=alb*lights(vW,m);
+  // sabbia portata dal vento: fili sottili che corrono a terra
+  vec2 w=vec2(dot(p,W),dot(p,X));float ws=smoothstep(.50,.80,n2(vec2(w.x*.10-uT*1.7,w.y*.9+.5*sin(w.x*.12)))*.6+n2(vec2(w.x*.31-uT*3.6,w.y*2.3))*.4);
+  ws*=smoothstep(.42,.72,nS(vec2(w.x*.016-uT*.10,w.y*.03)).r)*smoothstep(3.,14.,dist)*(1.-smoothstep(130.,420.,dist))*smoothstep(.35,.85,ga.r);
+  c=mix(c,nal(vec3(.74,.50,.30))*(sun*(.30+.55*uSun.y+bk*.8)*vis+ambient(vec3(0.,1.,0.))),ws*.42);
+ }
  if(rk>.01){vec3 m=n;vec3 a=rockAlb(vW,m,dist,1.);c=mix(c,rockLit(vW,a,m,V,min(ao,.55+.45*g.b),vis),rk);}
- o=c*T+fogc(-V)*(1.-T);
- float ws=smoothstep(.52,.78,n2(vec2(p.x*.050+p.y*.012-uT*.9,p.y*.16-uT*.12))*.6+n2(vec2(p.x*.13-uT*1.9,p.y*.42))*.4)*smoothstep(12.,60.,dist)*(1.-smoothstep(260.,700.,dist))*smoothstep(.3,.8,ga.r);
- o=mix(o,fogc(-V)*1.05+.03*uSunC,ws*.26);
+ vec3 o=c*T+fogc(-V)*(1.-T);
  gl_FragColor=vec4(outc(o),0.);
 }`;
 const SAND_VS = `precision highp float;precision highp sampler2D;uniform sampler2D uHM;varying vec3 vW;
@@ -312,7 +329,7 @@ const KEYS_SKY = [
 		[0.012, 0.02, 0.05],
 		[0.04, 0.065, 0.125],
 		[0.1, 0.16, 0.28],
-		0.00062
+		0.0008
 	],
 	[
 		-5,
@@ -330,7 +347,7 @@ const KEYS_SKY = [
 		[0.09, 0.055, 0.125],
 		[0.42, 0.12, 0.13],
 		[1.0, 0.3, 0.16],
-		0.0008
+		0.001
 	],
 	[
 		3,
@@ -348,7 +365,7 @@ const KEYS_SKY = [
 		[0.21, 0.1, 0.16],
 		[0.82, 0.23, 0.12],
 		[2.0, 0.7, 0.2],
-		0.00095
+		0.00115
 	],
 	[
 		14,
@@ -366,43 +383,43 @@ const KEYS_SKY = [
 		[0.23, 0.115, 0.165],
 		[0.8, 0.26, 0.13],
 		[1.9, 0.78, 0.24],
-		0.0009
+		0.00115
 	],
 	[
-		30,
-		[1.62, 1.21, 0.83],
-		[0.36, 0.45, 0.7],
-		[0.8, 0.7, 0.64],
-		[0.8, 0.9, 1.15],
-		[0.52, 0.44, 0.42],
-		[0.95, 0.62, 0.36],
-		[0.03, 0.09, 0.25],
-		[0.17, 0.25, 0.43],
-		[0.42, 0.37, 0.42],
-		[0.52, 0.43, 0.43],
-		[0.98, 0.64, 0.38],
-		[0.52, 0.42, 0.42],
-		[0.98, 0.72, 0.52],
-		[1.9, 1.25, 0.72],
-		0.00078
+		28,
+		[1.3, 0.92, 0.57],
+		[0.24, 0.3, 0.47],
+		[0.56, 0.45, 0.39],
+		[0.46, 0.53, 0.72],
+		[0.41, 0.4, 0.45],
+		[0.95, 0.58, 0.32],
+		[0.02, 0.078, 0.235],
+		[0.12, 0.215, 0.42],
+		[0.36, 0.34, 0.42],
+		[0.44, 0.42, 0.47],
+		[0.95, 0.6, 0.35],
+		[0.44, 0.38, 0.41],
+		[0.95, 0.69, 0.5],
+		[1.85, 1.2, 0.7],
+		0.0012
 	],
 	[
-		58,
-		[1.46, 1.23, 0.94],
-		[0.34, 0.44, 0.68],
-		[0.48, 0.48, 0.57],
-		[0.62, 0.7, 0.9],
-		[0.58, 0.54, 0.54],
-		[0.8, 0.66, 0.52],
-		[0.035, 0.115, 0.31],
-		[0.17, 0.31, 0.56],
-		[0.3, 0.39, 0.56],
-		[0.56, 0.53, 0.54],
-		[0.78, 0.66, 0.53],
-		[0.66, 0.6, 0.58],
-		[1.0, 0.9, 0.78],
-		[1.6, 1.4, 1.1],
-		0.0007
+		48,
+		[0.86, 0.67, 0.47],
+		[0.19, 0.25, 0.4],
+		[0.3, 0.29, 0.33],
+		[0.34, 0.4, 0.54],
+		[0.41, 0.47, 0.57],
+		[0.74, 0.62, 0.5],
+		[0.021, 0.092, 0.29],
+		[0.12, 0.27, 0.54],
+		[0.25, 0.36, 0.56],
+		[0.44, 0.51, 0.61],
+		[0.74, 0.64, 0.53],
+		[0.55, 0.55, 0.58],
+		[0.95, 0.88, 0.78],
+		[1.5, 1.32, 1.04],
+		0.00125
 	]
 ];
 const SK = { value: [...Array(8)].map(() => new THREE.Vector3()) };
@@ -416,7 +433,7 @@ function skyState() {
 	let el, az;
 	if (isDay) {
 		const th = Math.PI * (1 - d),
-			s = nrm(add(mul(AZ, Math.cos(th)), mul([BZ[0] * 0.53, 0.848, BZ[2] * 0.53], Math.sin(th))));
+			s = nrm(add(mul(AZ, Math.cos(th)), mul([BZ[0] * 0.669, 0.743, BZ[2] * 0.669], Math.sin(th))));
 		c.sunD = s;
 		el = Math.asin(s[1]) / RAD;
 	} else {
@@ -446,7 +463,7 @@ function skyState() {
 		g = j => mix3(A[j], B[j], f),
 		set = (u, v) => u.value.set(...v);
 	const lit = nk > 0,
-		L = lit ? c.moon : c.sunD;
+		L = lit ? nrm([c.moon[0], Math.max(c.moon[1], 0.4), c.moon[2]]) : c.sunD; // la luna illumina da poco piu in alto del disco: da cosi bassa le dune la coprirebbero ovunque
 	let sc = g(1);
 	if (lit) sc = mul(KEYS_SKY[0][1], nk);
 	else if (el <= -1.5) sc = [0, 0, 0];
@@ -457,6 +474,7 @@ function skyState() {
 	SUN[2] = l[2];
 	set(U.uSun, l);
 	set(U.uSunC, sc);
+	U.uSunK.value = lit ? 0.6 * nk : el < 3 ? 0.67 * sst(-1.5, 3, el) : lerp(0.67, 1, sst(3, 14, el));
 	set(U.uAmbA, g(2));
 	set(U.uAmbT, g(3));
 	set(U.uAmbS, g(4));
@@ -818,7 +836,7 @@ function shadows(renderer, h, force) {
 // ---------------------------------------------------------------- tracce sulla sabbia (mappa che scorre col ragazzo)
 const trail = { q: [], n: 0 };
 function buildTrail(renderer) {
-	const rt = new THREE.WebGLRenderTarget(1024, 1024, {
+	const rt = new THREE.WebGLRenderTarget(TR, TR, {
 		depthBuffer: false,
 		minFilter: THREE.LinearFilter,
 		magFilter: THREE.LinearFilter,

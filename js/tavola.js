@@ -948,7 +948,7 @@ function buildGrit() {
 			...KEEPA,
 			uniforms: grit.u,
 			vertexShader:
-				'precision highp float;attribute vec3 aA;uniform vec3 uCam,uV;uniform float uT;varying vec3 vA;varying vec3 vW;varying float vS;void main(){vS=fract(aA.z*37.);vec3 B=vec3(30.,7.,30.),w=position+vec3(3.2,.2,.9)*uT*(.6+aA.z);vec3 q=mod(w-uCam+B*.5,B)-B*.5+uCam+vec3(0.,1.2,0.);vec3 d=uV*(.020+.012*aA.z);vec3 s=normalize(cross(uV+vec3(0.,.001,0.),uCam-q))*(.005+.010*aA.z);q+=d*(aA.x-.5)+s*aA.y;float L=length(uCam-q);vA=vec3(aA.x,aA.y,smoothstep(1.,3.,L)*(1.-smoothstep(9.,15.,L)));vW=q;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}',
+				`precision highp float;attribute vec3 aA;uniform vec3 uCam,uV;uniform float uT;varying vec3 vA;varying vec3 vW;varying float vS;void main(){vS=fract(aA.z*37.);vec3 B=vec3(30.,7.,30.),w=position+vec3(${WIND.map(v => v.toFixed(2)).join()})*uT*(.6+aA.z);vec3 q=mod(w-uCam+B*.5,B)-B*.5+uCam+vec3(0.,1.2,0.);vec3 d=uV*(.020+.012*aA.z);vec3 s=normalize(cross(uV+vec3(0.,.001,0.),uCam-q))*(.005+.010*aA.z);q+=d*(aA.x-.5)+s*aA.y;float L=length(uCam-q);vA=vec3(aA.x,aA.y,smoothstep(1.,3.,L)*(1.-smoothstep(9.,15.,L)));vW=q;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`,
 			fragmentShader:
 				COMMON +
 				'varying vec3 vA;varying vec3 vW;varying float vS;uniform float uK;void main(){vec3 V=normalize(uCam-vW);float bk=pow(max(dot(-V,uSun),0.),3.);vec3 c=nal(mix(vec3(.30,.16,.08),vec3(.86,.62,.40),vS))*(uAmbA*.6+uSunC*(.35+.9*bk)+uAmbS*.08);float a=(1.-abs(vA.x*2.-1.))*(1.-vA.y*vA.y)*vA.z*uK;if(a<.01)discard;gl_FragColor=vec4(outc(c),a);}'
@@ -965,7 +965,7 @@ function stepGrit() {
 		k = h.board && !h.indoor ? sst(14, 38, sp) * 0.8 : 0;
 	grit.u.uK.value = k;
 	grit.m.visible = k > 0.02;
-	grit.u.uV.value.set(3.2 - h.vel.x, 0.2 - h.vel.y, 0.9 - h.vel.z);
+	grit.u.uV.value.set(WIND[0] - h.vel.x, WIND[1] - h.vel.y, WIND[2] - h.vel.z);
 }
 
 // ---------------------------------------------------------------- sabbia sulla visuale: granelli e polvere che si attaccano, scivolano e volano via

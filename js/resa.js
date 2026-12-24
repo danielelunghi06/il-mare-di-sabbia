@@ -1,5 +1,5 @@
 'use strict';
-// Resa finale: scena in un buffer, alone dei neon e dell'inchiostro lunare, luci vicine, torcia del ragazzo.
+// Resa finale: scena in un buffer, aria, alone dei neon e dell'inchiostro lunare, abbaglio del sole, luci vicine, torcia del ragazzo.
 
 const ADDB = {
 	blending: THREE.CustomBlending,
@@ -16,17 +16,23 @@ const KEEPA = {
 	blendSrcAlpha: THREE.ZeroFactor,
 	blendDstAlpha: THREE.OneMinusSrcAlphaFactor
 };
-const post = { lv: 5, on: true };
+// scelta del menu di pausa: alta o media. La nitidezza si regola comunque da sola (adapt, in game.js)
+const gfx = { alta: true };
+try {
+	gfx.alta = localStorage.getItem('mare-di-sabbia-grafica') !== 'media';
+} catch (e) {}
+
+const post = { lv: 5, V: 'varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}' };
+post.mk = (f, u, v = post.V) =>
+	new THREE.ShaderMaterial({
+		depthTest: false,
+		depthWrite: false,
+		vertexShader: v,
+		fragmentShader: 'precision highp float;precision highp sampler2D;varying vec2 v;uniform sampler2D tA,tB;uniform vec2 p;' + f,
+		uniforms: { tA: { value: null }, tB: { value: null }, p: { value: new THREE.Vector2() }, ...u }
+	});
 function buildPost(R) {
-	const V = 'varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}',
-		mk = (f, u) =>
-			new THREE.ShaderMaterial({
-				depthTest: false,
-				depthWrite: false,
-				vertexShader: V,
-				fragmentShader: 'precision highp float;varying vec2 v;uniform sampler2D tA,tB;uniform vec2 p;' + f,
-				uniforms: { tA: { value: null }, tB: { value: null }, p: { value: new THREE.Vector2() }, ...u }
-			});
+	const mk = post.mk;
 	post.br = mk(
 		'void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec4 c=texture2D(tA,v+p*vec2(i<2?-1.:1.,mod(float(i),2.)<.5?-1.:1.));s+=c.rgb*c.rgb*c.a;}gl_FragColor=vec4(s*.25,1.);}'
 	);
@@ -36,10 +42,47 @@ function buildPost(R) {
 	post.up = mk(
 		'void main(){vec3 s=vec3(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=texture2D(tA,v+p*vec2(float(x),float(y))).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(s/16.*.92+texture2D(tB,v).rgb,1.);}'
 	);
-	post.fi = mk(
-		'uniform float k,t,sp;void main(){vec2 q=v-.5;float r=dot(q,q);vec3 c;if(sp>.01){c=vec3(0.);for(int i=0;i<5;i++){float f=float(i)*.25;c+=texture2D(tA,v-q*r*sp*.15*f).rgb*vec3(1.3-.6*f,1.,.7+.6*f);}c*=.2;}else c=texture2D(tA,v).rgb;vec3 b=texture2D(tB,v).rgb*k;c=1.-(1.-c)*(1.-clamp(sqrt(b)*.62*clamp(length(b)*3.,0.,1.),0.,1.));c*=1.-smoothstep(.16,.62,r)*.34;c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;gl_FragColor=vec4(c,1.);}',
-		{ k: { value: 1 }, t: { value: 0 }, sp: { value: 0 } }
-	);
+	const FI = `uniform float k,t,sp,uAsp;uniform vec3 uGl;uniform vec2 uGp;varying float vS;
+#ifdef ARIA
+uniform sampler2D tC,tH,tD;uniform vec2 uNF,uAR;uniform vec3 uSC;uniform float uAK;
+float Z(vec2 u){float d=textureLod(tD,u,0.).r;return uNF.x*uNF.y/(uNF.y-(uNF.y-uNF.x)*d);}
+#endif
+void main(){
+ vec2 q=v-.5;float r=dot(q,q);vec4 s=texture2D(tA,v);vec3 c=s.rgb;
+ if(sp>.01){c=vec3(0.);for(int i=0;i<5;i++){float f=float(i)*.25;c+=texture2D(tA,v-q*r*sp*.15*f).rgb*vec3(1.3-.6*f,1.,.7+.6*f);}c*=.2;}
+#ifdef ARIA
+ // si prendono i quattro punti vicini della carta piccola, contando di piu quelli alla stessa distanza
+ float z=Z(v);vec2 u=v*uAR-.5,i=floor(u),f=u-i,a=vec2(0.);float w=0.;
+ for(int j=0;j<4;j++){vec2 o=vec2(j&1,j>>1);vec4 g=texelFetch(tC,clamp(ivec2(i+o),ivec2(0),ivec2(uAR)-1),0);float b=(o.x>.5?f.x:1.-f.x)*(o.y>.5?f.y:1.-f.y)/(.01+abs(g.b-z)/z)+1e-4;a+=g.rg*b;w+=b;}
+ a/=w;float ao=mix(1.,a.r,uAK*exp(-z*.0021)*(1.-min(s.a*2.5,1.)));
+ c*=mix(vec3(.30,.255,.30),vec3(1.),ao);
+ vec3 L=1.-exp(-uSC*a.g*uAK);c+=L*(1.-c*.92);
+ vec3 H=1.-exp(-texture2D(tH,v).rgb*uAK);c+=H*(1.-c);
+#endif
+ // il sole negli occhi: un velo caldo che svanisce quando qualcosa lo copre
+ if(vS>.002){float d=length((v-uGp)*vec2(uAsp,1.));c+=uGl*vS*(.24*exp(-d*7.)+.13*exp(-d*2.1))*(1.-c*.55);}
+ vec3 b=texture2D(tB,v).rgb*k;c=1.-(1.-c)*(1.-clamp(sqrt(b)*.62*clamp(length(b)*3.,0.,1.),0.,1.));
+ c*=1.-smoothstep(.18,.66,r)*.26;c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;gl_FragColor=vec4(c,1.);}`,
+		FV = `varying vec2 v;varying float vS;uniform vec2 uGp;uniform float uAsp,uGk;
+#ifdef ARIA
+uniform highp sampler2D tD;
+#endif
+void main(){v=position.xy*.5+.5;float s=uGk;
+#ifdef ARIA
+ if(s>0.){float o=0.;for(int i=0;i<12;i++){float a=float(i)*2.4,r=.052*sqrt((float(i)+.5)/12.);o+=step(.99999,textureLod(tD,clamp(uGp+vec2(cos(a)/uAsp,sin(a))*r,.002,.998),0.).r);}s*=o/12.;}
+#endif
+ vS=s;gl_Position=vec4(position.xy,0.,1.);}`,
+		un = () => ({
+			k: { value: 1 },
+			t: { value: 0 },
+			sp: { value: 0 },
+			uAsp: { value: 1 },
+			uGl: { value: new THREE.Vector3() },
+			uGp: { value: new THREE.Vector2() },
+			uGk: { value: 0 }
+		});
+	post.fi = mk(FI, un(), FV); // senza aria
+	post.fa = mk('\n#define ARIA\n' + FI, { ...un(), tC: { value: null }, tH: { value: null }, tD: { value: null }, uNF: { value: new THREE.Vector2() }, uAR: { value: new THREE.Vector2() }, uSC: { value: new THREE.Vector3() }, uAK: { value: 1 } }, '#define ARIA\n' + FV);
 	{
 		const g = R.getContext(),
 			t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
@@ -53,6 +96,7 @@ function buildPost(R) {
 	post.m.frustumCulled = false;
 	post.sc.add(post.m);
 	post.cam = new THREE.Camera();
+	buildAir(R);
 }
 function sizePost(w, h) {
 	if (post.main) {
@@ -63,6 +107,8 @@ function sizePost(w, h) {
 	const om = { ...o, stencilBuffer: true };
 	post.main = post.ms === false ? new THREE.WebGLRenderTarget(w, h, om) : new THREE.WebGLMultisampleRenderTarget(w, h, om);
 	if (post.main.samples) post.main.samples = 4;
+	if (air.ok) airDepth(post.main, w, h);
+	sizeAir(w, h);
 	post.d = [];
 	post.u = [];
 	for (let i = 0; i < post.lv; i++) {
@@ -82,6 +128,9 @@ function finish(R, t, sp) {
 		R.setRenderTarget(to);
 		R.render(post.sc, post.cam);
 	};
+	const aria = drawAir(R),
+		fi = aria ? post.fa : post.fi,
+		u = fi.uniforms;
 	go(post.br, post.main, null, post.d[0]);
 	for (let i = 1; i < post.lv; i++) go(post.dn, post.d[i - 1], null, post.d[i]);
 	let s = post.d[post.lv - 1];
@@ -89,10 +138,28 @@ function finish(R, t, sp) {
 		go(post.up, s, post.d[i], post.u[i]);
 		s = post.u[i];
 	}
-	post.fi.uniforms.k.value = 0.55 + 0.75 * U.uNight.value;
-	post.fi.uniforms.t.value = (t % 10) * 60;
-	post.fi.uniforms.sp.value = sp;
-	go(post.fi, post.main, s, null);
+	u.k.value = 0.55 + 0.75 * U.uNight.value;
+	u.t.value = (t % 10) * 60;
+	u.sp.value = sp;
+	// dove sta il sole sullo schermo e quanto abbaglia
+	u.uAsp.value = cam.aspect;
+	_v.set(...clock.sunD).multiplyScalar(1000).add(cam.position).project(cam);
+	const S = clock.sunD,
+		f = cam.matrixWorld.elements,
+		front = -(S[0] * f[8] + S[1] * f[9] + S[2] * f[10]) > 0.2;
+	u.uGk.value = front && clock.el > -2 && aria ? sst(-2, 3, clock.el) * (1 - sst(1, 1.35, Math.max(Math.abs(_v.x), Math.abs(_v.y)))) : 0;
+	u.uGp.value.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5);
+	u.uGl.value.set(1, lerp(0.62, 0.9, sst(4, 34, clock.el)), lerp(0.3, 0.72, sst(4, 34, clock.el)));
+	if (aria) {
+		u.tC.value = air.rt[1].texture;
+		u.tH.value = air.rt[2].texture;
+		u.tD.value = post.main.depthTexture;
+		u.uNF.value.set(cam.near, cam.far);
+		u.uAR.value.set(air.rt[1].width, air.rt[1].height);
+		u.uSC.value.copy(U.uSunC.value).multiplyScalar(U.uNight.value > 0 ? 0.8 : 1.15);
+		u.uAK.value = air.f;
+	}
+	go(fi, post.main, s, null);
 }
 // ---------------------------------------------------------------- le sei luci piu vicine e la torcia
 const lampS = { k: 0 };

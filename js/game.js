@@ -1536,6 +1536,8 @@ function tick(dt) {
 	}
 	stepCam(dt);
 	stepLights(dt, hero.board ? hero.dir : camS.yaw);
+	stepAir(dt);
+	stepMotes(dt);
 	stepShaft();
 	SFX.amb(
 		game.t,
@@ -2148,11 +2150,12 @@ async function boot(hot) {
 		names = ['a', 'b', 't2', 't3', 't4', 't5'];
 	let got = 0;
 	const tex = f => new Promise((ok, no) => new THREE.TextureLoader().load(f, ok, undefined, no));
-	let ra, rn, mo;
+	let ra, rn, rs, mo;
 	try {
-		[ra, rn, mo] = await Promise.all([
+		[ra, rn, rs, mo] = await Promise.all([
 			tex('data/roccia.jpg'),
 			tex('data/roccia_n.jpg'),
+			tex('data/sabbia.jpg'),
 			tex('data/luna.png'),
 			...names.map(async n => {
 				D[n] = await (await fetch(`data/rock_${n}.json`)).json();
@@ -2164,12 +2167,14 @@ async function boot(hot) {
 		$('load').hidden = true;
 		return;
 	}
-	for (const t of [ra, rn]) {
+	rs.flipY = false; // le pendenze seguono gli assi della trama
+	for (const t of [ra, rn, rs]) {
 		t.wrapS = t.wrapT = THREE.RepeatWrapping;
 		t.anisotropy = 8;
 	}
 	U.uRA.value = ra;
 	U.uRN.value = rn;
+	U.uSR.value = rs;
 	U.uDT.value = detailTexture();
 	const s0 = (hot && hot.done ? hot : loadSave()) || {};
 	if (isFinite(s0.t)) clock.t = s0.t;

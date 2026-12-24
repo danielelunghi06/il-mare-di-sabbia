@@ -536,8 +536,25 @@ class Bld {
 			world.statics.push(q);
 			return q;
 		};
+		// luce del giorno dentro: forte vicino alle facciate, scarsa in fondo. Si calcola su una griglia di due metri
+		const G = {},
+			lit = (x, y, z) => {
+				const i = Math.round(x / 2),
+					j = Math.round(z / 2),
+					k = i * 1000 + j;
+				if (G[k] !== undefined) return G[k];
+				let s = 0;
+				for (let a = 0; a < 12; a++) {
+					const c = Math.cos(a * 0.5236) * 2,
+						d = Math.sin(a * 0.5236) * 2;
+					let q = 0;
+					while (q < 12 && this.inside(i * 2 + c * q, j * 2 + d * q)) q++;
+					s += 1 - q / 12;
+				}
+				return (G[k] = Math.max(sst(0.05, 0.62, s / 12), this.open > 0.45 ? 0.62 : 0, this.well ? 1 - sst(this.well, this.well + 7, Math.hypot(x, z)) : 0));
+			};
 		this.ext = add_(this.E.geometry(), em_);
-		this.int = add_(this.I.geometry(), im);
+		this.int = add_(this.I.geometry(lit), im);
 		this.int.userData.bi = 1;
 		if (this.S.p.length) this.sand = add_(this.S.geometry(), sandMat(), true);
 		this.ext.position.set(d.x, this.y, d.z);
@@ -765,6 +782,7 @@ const FORMS = {
 			h = 7.2,
 			A = 8.5;
 		b.inside = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 36;
+		b.well = 9; // raggio del pozzo di luce
 		const ring = (o, i, y, op) => {
 			b.rect(-o, -o, o, -i, y, op);
 			b.rect(-o, i, o, o, y, op);

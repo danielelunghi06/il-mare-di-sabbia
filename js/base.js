@@ -93,6 +93,7 @@ const SIZE = 1800,
 	CELL = SIZE / HN,
 	HALF = SIZE / 2,
 	EDGE = 800;
+const WIND = [1.05, 0.2, 3.15]; // il vento che disegna le dune, metri al secondo: muove sabbia, polvere e cappotto
 const SUN = nrm([0.2, 0.235, -1]); // direzione della luce attiva: sole di giorno, luna di notte
 const START = [0, 600],
 	GATE = [10, -480],
@@ -280,6 +281,7 @@ const U = {
 	uTrail: { value: null },
 	uRA: { value: null },
 	uRN: { value: null },
+	uSR: { value: null }, // increspature della sabbia: pendenza (rg) e altezza (b)
 	uDT: { value: null },
 	uS0: { value: null },
 	uS1: { value: null },
@@ -297,6 +299,7 @@ const U = {
 	uHB: { value: 0 },
 	uEl: { value: 0.23 },
 	uNight: { value: 0 },
+	uSunK: { value: 1 }, // forza della luce per il disegno a tinte piatte, da 0 a 1
 	uSunC: V3(2.15, 1.17, 0.62),
 	uAmbA: V3(0.33, 0.37, 0.6),
 	uAmbT: V3(1.05, 0.52, 0.32),
@@ -310,8 +313,8 @@ const U = {
 };
 const COMMON = `
 precision highp float; precision highp sampler2D;
-uniform vec3 uSun,uCam,uP,uSunC,uAmbA,uAmbT,uAmbS,uFogA,uFogT; uniform float uT,uFog,uPx,uSat,uNight,uEl,uHB; uniform vec4 uHA;
-uniform sampler2D uNM,uHZ,uNoise,uS0,uS1,uS2,uS1b,uS2b; uniform mat4 uM0,uM1,uM2,uM1b,uM2b; uniform vec2 uSF; uniform float uScr;
+uniform vec3 uSun,uCam,uP,uSunC,uAmbA,uAmbT,uAmbS,uFogA,uFogT; uniform float uT,uFog,uPx,uSat,uNight,uEl,uHB,uSunK; uniform vec4 uHA;
+uniform sampler2D uNM,uHZ,uNoise,uHM,uS0,uS1,uS2,uS1b,uS2b; uniform mat4 uM0,uM1,uM2,uM1b,uM2b; uniform vec2 uSF; uniform float uScr;
 uniform vec4 uLP[6]; uniform vec3 uLC[6]; uniform vec4 uLamp; uniform vec3 uLampD;
 vec3 fogc(vec3 d){float a=acos(clamp(dot(d,uSun),-1.,1.));return mix(uFogA,uFogT,exp(-a*a/.42));}
 float fogT(vec3 p){vec3 d=p-uCam;float L=length(d),hf=95.,dy=d.y;float k=exp(-max(uCam.y-10.,0.)/hf);float q=abs(dy)>.05?(1.-exp(-clamp(dy/hf,-30.,30.)))/(dy/hf):1.;return exp(-uFog*L*clamp(k*q,0.,6.));}
@@ -333,6 +336,10 @@ vec3 ambient(vec3 n){float w=dot(n,normalize(vec3(uSun.x,.15,uSun.z)))*.5+.5;w=w
 vec3 lights(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec3 d=uLP[i].xyz-p;float r=uLP[i].w,l2=dot(d,d);if(l2<r*r){float l=sqrt(l2)+.001,a=1.-l2/(r*r);s+=uLC[i]*a*a/(1.+l2*28./(r*r))*max(dot(n,d/l)*.75+.25,0.);}}
  if(uLamp.w>.001){vec3 d=uLamp.xyz-p;float l=length(d)+.001;d/=l;float k=smoothstep(.70,.97,dot(-d,uLampD))+.10;s+=vec3(1.,.84,.62)*uLamp.w*k*max(dot(n,d)*.8+.2,0.)/(1.+l*l*.012)*smoothstep(46.,20.,l);}return s;}
 float n2(vec2 p){return texture2D(uNoise,p/256.).r;}
+vec4 nS(vec2 p){vec2 i=floor(p-.5),f=fract(p-.5);f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/256.,0.);} // rumore morbido, quattro canali con una lettura sola
+float gndH(vec2 p){ // quota della sabbia in un punto del mondo
+ vec2 u=clamp((p+${HALF.toFixed(1)})/${CELL.toFixed(8)},0.,${(HN - 1.01).toFixed(2)}),f=floor(u);ivec2 i=ivec2(f);f=u-f;
+ return mix(mix(texelFetch(uHM,i,0).r,texelFetch(uHM,i+ivec2(1,0),0).r,f.x),mix(texelFetch(uHM,i+ivec2(0,1),0).r,texelFetch(uHM,i+ivec2(1,1),0).r,f.x),f.y);}
 vec3 nal(vec3 a){return mix(a,dot(a,vec3(.25,.55,.20))*vec3(.60,.93,1.42),uNight*.62);}
 `;
 // roccia: arenaria stratificata. Fotografia vera per la grana, banchi di colore calcolati, polvere in piano
@@ -487,12 +494,28 @@ class Tech {
 			this.quad(mad(a, o, r), mad(a, q, r), mad(b, q, r), mad(b, o, r), col, NOEM, c);
 		}
 	}
-	geometry() {
+	geometry(open) {
+		// open(x, y, z): quanta luce del giorno arriva in un punto, da 0 a 1 (serve agli interni)
 		const g = new THREE.BufferGeometry(),
 			n = this.p.length / 3,
 			E = new Uint8Array(n * 4),
 			C = new Uint8Array(n * 4),
-			N = new Int8Array(n * 4);
+			M = new Uint8Array(n * 4),
+			N = new Int8Array(n * 4),
+			r = rng(n);
+		for (let i = 0, k = 0, h = 0; i < n; i++) {
+			// una faccia comincia dove cambiano normale o colore: tutta la faccia ha la stessa variazione
+			let same = i > 0;
+			for (let q = 0; same && q < 3; q++)
+				same = Math.abs(this.n[i * 3 + q] - this.n[i * 3 - 3 + q]) < 1e-4 && this.c[i * 3 + q] === this.c[i * 3 - 3 + q];
+			if (!same || (i % 4 === 0 && this.q[i * 4] === 0 && this.q[i * 4 + 1] === 0)) {
+				k = matOf(this.c[i * 3], this.c[i * 3 + 1], this.c[i * 3 + 2]);
+				h = r() * 255;
+			}
+			M[i * 4] = k * 30;
+			M[i * 4 + 1] = h;
+			M[i * 4 + 2] = open ? 255 * clamp(open(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]), 0, 1) : 255;
+		}
 		for (let i = 0; i < n; i++)
 			for (let k = 0; k < 3; k++) {
 				C[i * 4 + k] = clamp(Math.sqrt(this.c[i * 3 + k]) * 255, 0, 255);
@@ -504,6 +527,7 @@ class Tech {
 		g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
 		g.setAttribute('aC', new THREE.BufferAttribute(C, 4, true));
 		g.setAttribute('aE', new THREE.BufferAttribute(E, 4, true));
+		g.setAttribute('aM', new THREE.BufferAttribute(M, 4, true));
 		g.setAttribute('aQ', new THREE.BufferAttribute(new Float32Array(this.q), 4));
 		g.setIndex(
 			n > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)
@@ -704,79 +728,7 @@ class Nat {
 	}
 }
 
-// ---------------------------------------------------------------- materiali
-// Tecnologia: disegno a tinte piatte e inchiostro. Di giorno i colori sono i suoi; la luce della luna li
-// ruota verso l'opposto e accende le linee d'inchiostro. Finche non e capita resta di un tono neutro.
-const TOON_FS =
-	COMMON +
-	`
-varying vec3 vW,vN,vC; varying vec4 vQ,vE; uniform float uCol,uBase,uTop,uGlow,uHit,uLine,uPow,uIn,uDet; uniform vec3 uGlowC; uniform sampler2D uDT;
-vec3 lunar(vec3 c,float a){float l=dot(c,vec3(.34,.44,.22));vec3 d=c-l,k=vec3(.57735);float s=sin(a),q=cos(a);d=d*q+cross(k,d)*s+k*dot(k,d)*(1.-q);return max(l*vec3(.60,.84,1.60)+d*1.3,0.);}
-// tratteggio e retino disegnati SULLA superficie: la grana resta grande uguale a ogni distanza, passando piano da una misura all'altra
-float strp(vec2 u){return smoothstep(.34,.20,abs(fract(u.x+u.y)-.5)*2.);}
-float dott(vec2 u){vec2 q=fract(mat2(.7071,-.7071,.7071,.7071)*u)-.5;return smoothstep(.36,.26,length(q));}
-void main(){
- vec3 n=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)n=-n;float dist=length(uCam-vW),px=dist*uPx;
- float T=fogT(vW),fT=pow(T,.62);vec3 fc=fogc(-V);
- float vis=dot(n,uSun)>-.05?shad(vW,n):0.;
- float sunK=clamp(dot(uSunC,vec3(.333))*.76,0.,1.),day=1.-uNight;
- float Lf=.20*max(dot(n,normalize(vec3(-.3,.62,.72))),0.)*(1.-uIn*.6)+.10,L=max(dot(n,uSun),0.)*sunK+Lf,vk=smoothstep(.12,.62,vis);
- float l1=mix(smoothstep(.16,.20,Lf),smoothstep(.16,.20,L),vk),l2=smoothstep(.70,.75,L)*vk;
- vec3 c=vC*vC;
- float dI=0.,dL=0.;vec2 su=gl_FragCoord.xy;if(uDet>0.){vec3 a=abs(n);vec2 tg=normalize(vec2(n.z,-n.x)+1e-5);su=a.y>.75?vW.xz:vec2(dot(vW.xz,tg),vW.y);vec2 uv=su/uDet;vec4 d=texture2D(uDT,uv);float fd=(1.-smoothstep(uDet*12.,uDet*34.,dist))*smoothstep(.45,.70,min(vQ.z,vQ.w))*smoothstep(.05,.30,abs(dot(n,V)));dI=d.r*fd;c*=mix(1.,.74+.52*d.g,.35+.65*fd);vec3 ac=dot(c,vec3(.333))>.16?vec3(.045,.05,.07):vec3(.62,.58,.48);c=mix(c,ac,d.b*fd*.85);dL=smoothstep(.80,.35,d.a)*fd;
-  float gr=n2(vec2(uv.x*uDet*2.1,vW.y*.10+uv.x*3.))*.6+n2(vec2(uv.x*uDet*7.,vW.y*.22))*.4;c*=1.-.30*smoothstep(.55,.86,gr)*(1.-a.y)*smoothstep(.45,.70,min(vQ.z,vQ.w));}
- vec3 sh=c*vec3(.40,.46,.78)+vec3(.012,.016,.040),li=c*vec3(1.08,.92,.80)+vec3(.02,.01,0.),hi=min(c*vec3(1.45,1.05,.72)+vec3(.10,.05,.01),1.3);
- sh*=mix(1.,.55,uIn);
- vec3 cel=mix(mix(sh,li,l1),hi,l2);
- float iri=3.30+.75*dot(n,V)+.35*sin(vW.y*.11+vW.x*.05);vec3 lc=lunar(c,iri);
- vec3 nsh=lc*vec3(.10,.12,.24)+vec3(.006,.009,.026),nli=lc*.62+vec3(.012,.022,.05),nhi=lc*1.05+vec3(.05,.10,.16);nsh*=mix(1.,.6,uIn);
- cel=mix(cel,mix(mix(nsh,nli,l1),nhi,l2),uNight);
- float h=clamp((vW.y-uBase)/(uTop-uBase),0.,1.);float kn=uCol>=.999?1.:uCol<=.001?0.:1.-smoothstep(uCol*1.15-.10,uCol*1.15,h+.03*sin(vW.x*.9+vW.z*.7));
- float sg=max(7.,uScr*.0068),hatch,dots;
- if(uDet>0.){float lv=log2(px*sg*1.35),lf=smoothstep(.15,.85,fract(lv)),ls=exp2(floor(lv)),gz=smoothstep(.12,.42,abs(dot(n,V)));hatch=mix(strp(su/ls),strp(su/(ls*2.)),lf)*gz;dots=mix(dott(su/(ls*.8)),dott(su/(ls*1.6)),lf)*gz;}
- else{hatch=strp(su/sg);dots=dott(su/(sg*.8));}
- cel*=1.-dots*(1.-l1)*.20;
- float gm=dot(c,vec3(.333));vec3 paper=mix(vec3(.105,.100,.098),vec3(.375,.325,.255),smoothstep(.01,.40,gm));paper=mix(paper,c*(dot(paper,vec3(.4))+.05)/(gm+.06),.20);paper*=mix(vec3(.50,.54,.70),vec3(1.22,1.08,.90),l1)*mix(1.,1.20,l2)*(.90+.15*n.x+.12*n.y);float du=max(smoothstep(uBase+15.,uBase+1.,vW.y)*.55,smoothstep(.6,.95,n.y)*.5)*(1.-uIn*.4)*(.55+.7*n2(vW.xz*.8+vW.y*.5));paper=mix(paper,vec3(.50,.30,.165)*mix(.42,1.,l1),clamp(du,0.,.8));paper=mix(paper,vec3(.10,.095,.10),hatch*(1.-l1)*.40);paper*=mix(1.,.60,uIn*(1.-l1));
- vec3 pn_=mix(vec3(.030,.038,.062),vec3(.150,.195,.285),l1)*mix(.75,1.25,smoothstep(.02,.45,gm))+vec3(.05,.08,.12)*l2;pn_=mix(pn_,mix(nsh,lc*.40,l1),.42);paper=mix(paper,pn_,uNight);
- float edge=uCol>.001&&uCol<.999?smoothstep(.05,.0,abs(h-uCol*1.15+.05)):0.;
- cel=mix(paper,cel,kn);
- vec3 ll=lights(vW,n);float lm=max(ll.r,max(ll.g,ll.b)),lx=lm*3.5+.6;ll*=((floor(lx)+smoothstep(.62,1.,fract(lx)))/3.5*.6+lm*.4)/max(lm,.001);cel+=(mix(paper*1.1+.02,c,kn)+.03)*ll*.85;
- float d=min(min(vQ.x,vQ.z-vQ.x),min(vQ.y,vQ.w-vQ.y));float sz=min(vQ.z,vQ.w);
- float w=clamp(uLine/px,1.1,4.5)*.5;float ink=(1.-smoothstep(w-.5,w+.6,d/px))*clamp(sz/px*.28-.25,0.,1.);
- ink=max(ink,dI*.72);float far=1.-smoothstep(180.,1100.,dist)*.62;
- float mo=uNight*(.25+.75*l1*vis)*(1.-uIn*.5);vec3 inkc=mix(vec3(.012,.014,.032),mix(vec3(.24,.33,.46),mix(vec3(.10,.85,1.),vec3(1.,.22,.75),smoothstep(-.4,.6,sin(vW.y*.07+vW.x*.04+vW.z*.04))),kn),mo);
- cel=mix(cel,inkc,ink*mix(1.,far,kn)*mix(.95,.80,uNight));float ig=ink*mo*kn*.55*far;
- float e=vE.a*16.;vec3 en=vE.rgb;float on=smoothstep(.3,1.,e)*max(kn,uPow)*mix(.30,1.,smoothstep(.35,2.2,sz/px));if(dL>0.&&e<.3){on=dL*max(kn,uPow)*(.80+.20*sin(uT*.9+dot(floor(su/uDet*2.),vec2(2.3,1.7))));en=mix(vec3(.05,.8,1.),vec3(1.,.25,.55),step(.5,fract(sin(dot(floor(su/uDet*2.),vec2(12.99,78.23)))*437.58)));}
- vec3 ne=en*1.15+.16;
- cel=mix(cel,uGlowC*1.1+.15,uGlow*max(smoothstep(.3,1.,vE.a*16.),.22));
- float q=fT;vec3 o=cel*q+fc*(1.-q);
- o=mix(o,ne*(.45+.55*fT)+fc*(1.-fT)*.35,on);o+=vec3(.2,.9,1.)*edge*1.4*fT;
- vec3 g=mix(pow(clamp(o,0.,1.),vec3(.4545)),outc(o),clamp((1.-fT)*1.4,0.,1.));g=mix(g,vec3(1.)-step(.5,g.g)*.96,uHit);
- float l=dot(g,vec3(.333));g=clamp(g+(g-l)*mix(.05,.16,kn),0.,1.);gl_FragColor=vec4(mix(vec3(l),g,uSat),clamp(max(on*clamp(.35+vE.a,0.,1.),max(ig,edge+uGlow*.7))*fT*uSat,0.,1.));
-}`;
-const TOON_VS = `attribute vec4 aC,aE,aQ;varying vec3 vW,vN,vC;varying vec4 vQ,vE;
-void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;vC=aC.rgb;vE=aE;float s=length(modelMatrix[0].xyz);vQ=aQ*s;gl_Position=projectionMatrix*viewMatrix*w;}`;
-function toonMat(o = {}) {
-	return new THREE.ShaderMaterial({
-		vertexShader: TOON_VS,
-		fragmentShader: TOON_FS,
-		side: THREE.DoubleSide,
-		uniforms: {
-			...U,
-			uCol: { value: o.col ?? 1 },
-			uBase: { value: o.base ?? -1e4 },
-			uTop: { value: o.top ?? 1e4 },
-			uGlow: { value: 0 },
-			uGlowC: { value: new THREE.Vector3(...(o.glow || MAG)) },
-			uHit: { value: 0 },
-			uLine: { value: o.line ?? 0.012 },
-			uPow: { value: o.pow ?? 0 },
-			uIn: { value: o.in ?? 0 },
-			uDet: { value: o.det ?? 0 }
-		}
-	});
-}
-
+// ---------------------------------------------------------------- materiale della natura (quello della tecnologia sta in disegno.js)
 const NAT_VS = `attribute vec4 aC;attribute vec2 aU;varying vec3 vW,vN,vP;varying vec4 vC;varying vec2 vU;
 #include <common>
 #include <skinning_pars_vertex>
@@ -823,151 +775,4 @@ function natMat(o = {}) {
 		uniforms: { ...U, uHit: { value: 0 }, uBump: { value: o.bump || 60 }, uFade: { value: 1 } },
 		extensions: { derivatives: true }
 	});
-}
-
-// ---------------------------------------------------------------- trama tecnica: pannelli, bulloni, grate, sigle. Disegnata al volo, una volta sola
-// rosso = inchiostro, verde = tono del pannello, blu = vernice e sigle, trasparenza = spie
-function detailTexture() {
-	const S = 1024,
-		r = rng(2077),
-		mk = () => {
-			const c = document.createElement('canvas');
-			c.width = c.height = S;
-			const g = c.getContext('2d');
-			g.fillStyle = '#000';
-			g.fillRect(0, 0, S, S);
-			return g;
-		},
-		ink = mk(),
-		tone = mk(),
-		dec = mk(),
-		led = mk();
-	for (const g of [ink, dec, led]) {
-		g.strokeStyle = g.fillStyle = '#fff';
-		g.lineJoin = 'miter';
-	}
-	const L = (x0, y0, x1, y1, w = 3) => {
-			ink.lineWidth = w;
-			ink.beginPath();
-			ink.moveTo(x0, y0);
-			ink.lineTo(x1, y1);
-			ink.stroke();
-		},
-		B = (x, y, w, h, t = 3) => {
-			ink.lineWidth = t;
-			ink.strokeRect(x, y, w, h);
-		},
-		bolt = (x, y) => {
-			ink.beginPath();
-			ink.arc(x, y, 4, 0, 7);
-			ink.fill();
-		};
-	const glyph = (x, y, s, n) => {
-		for (let i = 0; i < n; i++)
-			for (let a = 0; a < 5; a++)
-				for (let b = 0; b < 3; b++)
-					if (r() < 0.5) {
-						dec.fillRect(x + i * s * 4.4 + b * s, y + a * s, s, s);
-						if (b < 2) dec.fillRect(x + i * s * 4.4 + (3 - b) * s, y + a * s, s, s);
-					}
-	};
-	const leaf = (x, y, w, h) => {
-		const v = (90 + r() * 130) | 0;
-		tone.fillStyle = `rgb(${v},${v},${v})`;
-		tone.fillRect(x, y, w, h);
-		B(x, y, w, h, 3.5);
-		const q = r(),
-			m = Math.min(w, h);
-		if (m > 60)
-			for (const [a, b] of [
-				[12, 12],
-				[w - 12, 12],
-				[12, h - 12],
-				[w - 12, h - 12]
-			])
-				if (r() < 0.75) bolt(x + a, y + b);
-		if (q < 0.16 && m > 50) {
-			const n = (h / 13) | 0;
-			for (let i = 1; i < n; i++) L(x + 22, y + i * 13, x + w - 22, y + i * 13, 4);
-			tone.fillStyle = 'rgba(0,0,0,.45)';
-			tone.fillRect(x + 20, y + 10, w - 40, h - 20);
-		} else if (q < 0.3 && m > 70) {
-			const k = 20 + r() * 14;
-			B(x + k, y + k, w - 2 * k, h - 2 * k, 2.5);
-			tone.fillStyle = 'rgba(255,255,255,.22)';
-			tone.fillRect(x + k, y + k, w - 2 * k, h - 2 * k);
-			if (r() < 0.5) L(x + k, y + k, x, y, 2);
-		} else if (q < 0.38 && w > 90) {
-			dec.save();
-			dec.beginPath();
-			const t = Math.min(34, h * 0.3),
-				yy = y + h - t - 6;
-			dec.rect(x + 6, yy, w - 12, t);
-			dec.clip();
-			for (let i = -t; i < w + t; i += 34) {
-				dec.beginPath();
-				dec.moveTo(x + i, yy + t);
-				dec.lineTo(x + i + t, yy);
-				dec.lineTo(x + i + t + 17, yy);
-				dec.lineTo(x + i + 17, yy + t);
-				dec.fill();
-			}
-			dec.restore();
-			L(x + 6, yy, x + w - 6, yy, 2);
-		} else if (q < 0.52 && w > 100 && h > 50) glyph(x + 22, y + h / 2 - 16, 5 + r() * 3, Math.min(5, ((w - 40) / 30) | 0));
-		else if (q < 0.6 && m > 90) {
-			ink.lineWidth = 3;
-			for (const k of [0.32, 0.24]) {
-				ink.beginPath();
-				ink.arc(x + w / 2, y + h / 2, m * k, 0, 7);
-				ink.stroke();
-			}
-			for (let i = 0; i < 6; i++) bolt(x + w / 2 + Math.cos(i * 1.047) * m * 0.28, y + h / 2 + Math.sin(i * 1.047) * m * 0.28);
-		} else if (q < 0.7 && m > 60) {
-			for (let i = 0; i < 3; i++) {
-				const yy = y + 18 + i * 9;
-				L(x + 14, yy, x + w * 0.55, yy, 2.5);
-				L(x + w * 0.55, yy, x + w * 0.55 + 18, yy + 18, 2.5);
-				L(x + w * 0.55 + 18, yy + 18, x + w - 8, yy + 18, 2.5);
-			}
-		} else if (q < 0.76) {
-			dec.globalAlpha = 0.8;
-			dec.fillRect(x + 3, y + h * 0.4, w - 6, Math.min(16, h * 0.16));
-			dec.globalAlpha = 1;
-		}
-		if (r() < 0.3 && m > 50) {
-			const n = (1 + r() * 4) | 0;
-			for (let i = 0; i < n; i++) led.fillRect(x + w - 26 - i * 16, y + 20, 9, 6);
-		}
-	};
-	const cut = (x, y, w, h, d) => {
-		if (d === 0 || (d < 3 && r() < 0.18) || Math.max(w, h) < 90) return leaf(x, y, w, h);
-		const k = 0.3 + 0.4 * r();
-		if (w > h * (0.7 + 0.6 * r())) {
-			const q = Math.round((w * k) / 8) * 8;
-			cut(x, y, q, h, d - 1);
-			cut(x + q, y, w - q, h, d - 1);
-		} else {
-			const q = Math.round((h * k) / 8) * 8;
-			cut(x, y, w, q, d - 1);
-			cut(x, y + q, w, h - q, d - 1);
-		}
-	};
-	cut(0, 0, S, S, 6);
-	const D = new Uint8Array(S * S * 4),
-		a = [ink, tone, dec, led].map(g => g.getImageData(0, 0, S, S).data);
-	for (let i = 0; i < S * S; i++) {
-		D[i * 4] = a[0][i * 4];
-		D[i * 4 + 1] = a[1][i * 4];
-		D[i * 4 + 2] = a[2][i * 4];
-		D[i * 4 + 3] = 255 - a[3][i * 4];
-	}
-	const t = new THREE.DataTexture(D, S, S, THREE.RGBAFormat);
-	t.wrapS = t.wrapT = THREE.RepeatWrapping;
-	t.minFilter = THREE.LinearMipmapLinearFilter;
-	t.magFilter = THREE.LinearFilter;
-	t.generateMipmaps = true;
-	t.anisotropy = 8;
-	t.needsUpdate = true;
-	return t;
 }

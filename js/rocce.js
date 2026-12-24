@@ -115,7 +115,7 @@ function buildRocks(data) {
 				'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
 			fragmentShader:
 				COMMON +
-				`varying vec3 vW;uniform sampler2D uHM;void main(){vec3 V=normalize(uCam-vW);vec2 p=vW.xz;float e=.4;
+				`varying vec3 vW;void main(){vec3 V=normalize(uCam-vW);vec2 p=vW.xz;float e=.4;
     float a=n2(p*1.3+uT*.35)+n2(p*2.9-uT*.5)*.5,b=n2((p+vec2(e,0.))*1.3+uT*.35)+n2((p+vec2(e,0.))*2.9-uT*.5)*.5,c=n2((p+vec2(0.,e))*1.3+uT*.35)+n2((p+vec2(0.,e))*2.9-uT*.5)*.5;vec3 n=normalize(vec3((a-b)*.10,1.,(a-c)*.10));
     vec3 R=reflect(-V,n);float f=.03+.97*pow(1.-max(dot(n,V),0.),5.);vec2 h=vW.xz+R.xz/max(R.y,.05)*26.;float hole=1.-smoothstep(4.,9.,length(h-vec2(${(ROCKS[0].x - 77).toFixed(1)},${(ROCKS[0].z + 88).toFixed(1)})));
     vec2 ra=vec2(atan(R.x,R.z)*22.,(R.y+n.x*.6)*34.);float rk=n2(ra)*.6+n2(ra*vec2(3.1,2.3))*.4;vec3 lg=uSunC*.34+uAmbS*.10;vec3 sk=mix(vec3(.46,.19,.075)*(.25+1.1*rk)*lg,(uAmbS*.9+uAmbA*.5),hole);vec3 col=sk*(f*1.2+.16)+lights(vW,n)*vec3(.05,.10,.10)+uSunC*pow(max(dot(R,uSun),0.),220.)*shad(vW,vec3(0.,1.,0.))*2.+lights(vW,n)*.10;
