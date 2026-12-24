@@ -19,6 +19,7 @@ class Bld {
 		this.d = d;
 		this.i = i;
 		this.r = rng((d.sd || i + 1) * 911 + 5);
+		this.r2 = rng(i * 77 + 3); // per i particolari aggiunti dopo: cosi la pianta e gli arredi non cambiano
 		this.E = new Tech();
 		this.I = new Tech();
 		this.S = new Nat();
@@ -237,20 +238,19 @@ class Bld {
 								q < 0.16 ? DARK : [0.1, 0.2, 0.26],
 								q < 0.16 ? em(this.r() < 0.6 ? this.neon : ARA, 1.5) : NOEM
 							);
-						else if (q < 0.72)
-							T.slab(
-								[
-									[u, sill],
-									[v, sill],
-									[lerp(u, v, 0.3 + 0.5 * this.r()), lerp(sill, hd, 0.35 + 0.4 * this.r())]
-								],
-								O,
-								d,
-								up,
-								n,
-								0.05,
-								[0.12, 0.24, 0.3]
-							);
+						else if (q < 0.72) {
+							// vetro rotto: resti irregolari in basso e uno che pende dall'alto
+							this.r(), this.r();
+							const f = this.r2,
+								P = (x, y) => add(O, add(mul(d, x), [0, y, 0])),
+								w = v - u,
+								H1 = hd - sill,
+								G = [0.12, 0.24, 0.3],
+								c = lerp(0.3, 0.7, f());
+							T.fan([P(u, sill), P(u + w * c, sill), P(u + w * c * 0.92, sill + H1 * (0.1 + 0.2 * f())), P(u + w * c * 0.45, sill + H1 * (0.2 + 0.35 * f())), P(u, sill + H1 * (0.35 + 0.5 * f()))], G);
+							T.fan([P(u + w * c, sill), P(v, sill), P(v, sill + H1 * (0.2 + 0.45 * f())), P(u + w * lerp(c, 1, 0.45), sill + H1 * (0.08 + 0.2 * f()))], G);
+							if (f() < 0.6) T.fan([P(v, hd), P(v, hd - H1 * (0.2 + 0.3 * f())), P(v - w * (0.15 + 0.15 * f()), hd - H1 * 0.12), P(v - w * (0.35 + 0.4 * f()), hd)], G);
+						}
 					}
 				}
 			}

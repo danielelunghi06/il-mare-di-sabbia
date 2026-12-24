@@ -1532,9 +1532,10 @@ function tick(dt) {
 			r = 6 + Math.random() * 18,
 			x = hero.pos.x + Math.cos(a) * r,
 			z = hero.pos.z + Math.sin(a) * r;
-		puff(x, groundAt(x, z) + 0.15, z, 3.2, 0.25, 0.8, 1.6, 1.8);
+		puff(x, groundAt(x, z) + 0.15, z, WIND[0], 0.25, WIND[2], 1.6, 1.8);
 	}
 	stepCam(dt);
+	stepProps();
 	stepLights(dt, hero.board ? hero.dir : camS.yaw);
 	stepAir(dt);
 	stepMotes(dt);
@@ -2191,6 +2192,7 @@ async function boot(hot) {
 	await pr(0.8);
 	buildGate();
 	buildItems();
+	buildProps();
 	for (const q of items)
 		if ((s0.it || []).includes(q.key)) {
 			q.got = true;

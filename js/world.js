@@ -877,12 +877,18 @@ function castShadow(renderer, c, i, p) {
 	const sk = i === 0 && hero.skin.visible;
 	hero.skin.visible = false;
 	renderer.render(sc, k);
-	if (sk) {
-		for (const o of sc.children) o.visible = o === hero.skin;
-		sc.overrideMaterial = depthSk;
+	if (i === 0) {
+		// chi ha le ossa e chi e disegnato a istanze vuole un materiale suo
 		const ac = renderer.autoClear;
 		renderer.autoClear = false;
-		renderer.render(sc, k);
+		for (const [f, m] of [
+			[o => sk && o === hero.skin, depthSk],
+			[o => o.userData.inst && o.count > 0, depthProp]
+		]) {
+			for (const o of sc.children) o.visible = !!f(o);
+			sc.overrideMaterial = m;
+			renderer.render(sc, k);
+		}
 		renderer.autoClear = ac;
 	}
 	renderer.setRenderTarget(null);

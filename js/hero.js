@@ -24,8 +24,8 @@ const BN = Object.keys(BONES),
 	BI = Object.fromEntries(BN.map((n, i) => [n, i])),
 	BP = n => BONES[n].slice(1);
 // tinte del ragazzo: cappotto indaco contro l'arancio della sabbia, bordi ocra, lino grezzo
-const IND = [0.05, 0.069, 0.142],
-	IND2 = [0.02, 0.031, 0.069],
+const IND = [0.044, 0.058, 0.112],
+	IND2 = [0.018, 0.026, 0.056],
 	OCH = [0.36, 0.175, 0.06],
 	SUI = [0.038, 0.041, 0.052],
 	SUI2 = [0.022, 0.024, 0.031],

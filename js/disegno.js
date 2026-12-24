@@ -113,7 +113,11 @@ void main(){
  float l=dot(g,vec3(.333));g=clamp(g+(g-l)*mix(.05,.16,kn),0.,1.);gl_FragColor=vec4(mix(vec3(l),g,uSat),a);
 }`;
 const TOON_VS = `attribute vec4 aC,aE,aQ,aM;varying vec3 vW,vN,vC;varying vec4 vQ,vE,vM;
-void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;vC=aC.rgb;vE=aE;vM=aM;float s=length(modelMatrix[0].xyz);vQ=aQ*s;gl_Position=projectionMatrix*viewMatrix*w;}`;
+void main(){mat4 M=modelMatrix;
+#ifdef USE_INSTANCING
+ M=instanceMatrix;
+#endif
+ vec4 w=M*vec4(position,1.);vW=w.xyz;vN=mat3(M)*normal;vC=aC.rgb;vE=aE;vM=aM;float s=length(M[0].xyz);vN/=s;vQ=aQ*s;gl_Position=projectionMatrix*viewMatrix*w;}`;
 function toonMat(o = {}) {
 	return new THREE.ShaderMaterial({
 		vertexShader: TOON_VS,
