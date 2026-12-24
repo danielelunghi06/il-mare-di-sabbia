@@ -7,7 +7,7 @@ const air = {
 	ok: false, // la prova iniziale dice se si puo leggere la profondita
 	f: 1, // quanto se ne vede: scende piano a zero quando il dispositivo non ce la fa
 	dark: 0, // quanto e al chiuso il ragazzo
-	dens: new THREE.Vector2(0.0034, 0.095), // polvere nell'aria: fuori e dentro
+	dens: new THREE.Vector2(0.0034, 0.13), // polvere nell'aria: fuori e dentro
 	rt: null
 };
 
