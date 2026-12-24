@@ -5,12 +5,12 @@ const ROCK_VS = `attribute float aO;varying vec3 vW,vN;varying float vO;void mai
 const ROCK_FS =
 	COMMON +
 	ROCK_GL +
-	`varying vec3 vW,vN;varying float vO;void main(){
+	`varying vec3 vW,vN;varying float vO;uniform sampler2D uGA;void main(){
  vec3 n=normalize(vN),V=normalize(uCam-vW),g=n;float dist=length(uCam-vW),ao=vO*vO*(3.-2.*vO);ao=max(mix(vO,ao,.4),.035);
  float vis=dot(g,uSun)>0.?shad(vW,g):0.;
  vec3 a=rockAlb(vW,n,dist,smoothstep(.25,.7,vO));
  {float gh=vW.y-gndH(vW.xz);if(gh<3.5){vec4 z=nS(vW.xz*.42+vW.y*.2),y=nS(vW.xz*2.3);float top=.08+.95*z.r*z.r+.22*y.g,s=smoothstep(.10,-.04,gh-top);
-  vec3 sc=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),z.g*.6+y.r*.4);a=mix(a,sc,max(s,smoothstep(top+1.9,top,gh)*.38*smoothstep(.35,.7,y.b)));n=normalize(mix(n,normalize(g+vec3(0.,.9,0.)),s*.8));ao=mix(ao,max(ao,.32),s);}}
+  vec3 sc=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),z.g*.6+y.r*.4);a=mix(a,sc,max(s,smoothstep(top+1.9,top,gh)*.38*smoothstep(.35,.7,y.b)));n=normalize(mix(n,normalize(g+vec3(0.,.9,0.)),s*.8));ao=mix(ao,max(texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,.10)*.95,s);}}
  vec3 c=rockLit(vW,a,n,V,ao,vis);
  float T=fogT(vW);c=c*T+fogc(-V)*(1.-T);gl_FragColor=vec4(outc(c),0.);}`;
 
@@ -241,8 +241,8 @@ function rockDown(x, y, z, best) {
 	}
 	return best;
 }
-function rockIn(x, y, z) {
-	// dentro la roccia piena? sopra la testa le facce che guardano in su devono essere piu di quelle che guardano in giu
+function rockAbove(x, y, z, f) {
+	// chiama f(quota, guarda in su?) per ogni faccia di roccia sopra il punto
 	for (const r of rockI) {
 		if (!near(r, x, z, 0)) continue;
 		const t = r.t,
@@ -251,7 +251,6 @@ function rockIn(x, y, z) {
 			i = ((p[0] - t.lo[0]) / t.cs) | 0,
 			j = ((p[2] - t.lo[2]) / t.cs) | 0;
 		if (i < 0 || j < 0 || i >= t.nx || j >= t.nz || p[0] < t.lo[0] || p[2] < t.lo[2]) continue;
-		let s = 0;
 		for (let c = j * t.nx + i, k = t.st[c]; k < t.st[c + 1]; k++) {
 			const o = t.L[k] * 9,
 				ax = T[o],
@@ -264,12 +263,23 @@ function rockIn(x, y, z) {
 			if (Math.abs(d) < 1e-9) continue;
 			const u = ((p[0] - ax) * e2z - e2x * (p[2] - az)) / d,
 				v = (e1x * (p[2] - az) - (p[0] - ax) * e1z) / d;
-			if (u >= 0 && v >= 0 && u + v < 1 && T[o + 1] + u * (T[o + 4] - T[o + 1]) + v * (T[o + 7] - T[o + 1]) > p[1])
-				s += d < 0 ? 1 : -1;
+			if (u < 0 || v < 0 || u + v >= 1) continue;
+			const h = T[o + 1] + u * (T[o + 4] - T[o + 1]) + v * (T[o + 7] - T[o + 1]);
+			if (h > p[1]) f(h * r.s + r.y, d < 0);
 		}
-		if (s > 0) return true;
 	}
-	return false;
+}
+// dentro la roccia piena? sopra la testa le facce che guardano in su sono piu di quelle che guardano in giu
+function rockIn(x, y, z) {
+	let s = 0;
+	rockAbove(x, y, z, (h, up) => (s += up ? 1 : -1));
+	return s > 0;
+}
+// quota del soffitto di roccia sopra un punto, 0 se c'e il cielo
+function rockRoof(x, y, z) {
+	let m = 1e9;
+	rockAbove(x, y, z, (h, up) => up || (m = Math.min(m, h)));
+	return m < 1e9 ? m : 0;
 }
 function closest(p, T, o) {
 	// punto del triangolo piu vicino

@@ -74,7 +74,6 @@ async function buildGround(tick, rocks) {
 				]) {
 					const k = gaAt(r.x + g.o[0] + (i * 2 + u) * 2, r.z + g.o[1] + (j * 2 + v) * 2);
 					GA[k] = A[j * g.n[0] + i];
-					if (r.k === 'a' && GA[k] < 110) GA[k + 3] = roofA(groundAt(r.x, r.z) + 30);
 				}
 	}
 	{
@@ -185,6 +184,15 @@ function accumula() {
 			if (wet > 0) seg(c[0][0], c[0][2], c[1][0], c[1][2], null, 1.25 * big * wet, 0.8 + 3.4 * big, big > 0.5 ? 0.7 : 0);
 		}
 	}
+	// dove la roccia fa da tetto (la grotta, l'arco): solo li sotto la polvere e fitta
+	for (const r of ROCKS.slice(0, 2))
+		for (let z = r.z - r.r; z < r.z + r.r; z += 2)
+			for (let x = r.x - r.r; x < r.x + r.r; x += 2) {
+				const k = gaAt(x, z);
+				if (GA[k] > 150) continue;
+				const y = rockRoof(x, groundAt(x, z) + 1, z);
+				if (y) GA[k + 3] = roofA(y + 1.5);
+			}
 	for (let k = 0; k < cover.length; k++) GA[k * 4] *= cover[k];
 }
 // carte per la scheda grafica: quote, luce del cielo, rumore, normali, orizzonti
@@ -635,10 +643,9 @@ vec4 sky(vec3 D){
  float ca=cos(.2),sa=sin(.2);vec2 uv=D.xz/max(D.y+.09,.05);vec2 q=vec2(uv.x*ca-uv.y*sa,uv.x*sa+uv.y*ca)+60.;
  float wp=vn(q*.5+9.,4)*2.2;float c1=vn(vec2(q.x*.55+wp,q.y*1.9+wp*.6),7);float cm=smoothstep(.50,.72,c1)*smoothstep(.015,.10,el)*(1.-smoothstep(.62,1.05,el))*mix(.45,1.,uDay);
  vec3 cc=mix(mix(uSk[5],uSk[6],smoothstep(.2,.75,exp(-(ang/.9)*(ang/.9)))),uSk[7],exp(-(ang/.55)*(ang/.55)));
- float mk=0.,st=0.;
+ float mk=0.;
  if(uDay<1.){vec3 g=normalize(vec3(.55,.42,-.72));float b=dot(D,g);float mw=exp(-b*b*9.)*(.35+.9*vn(vec2(az*9.,el*9.)+20.,6))*smoothstep(.30,.75,vn(vec2(az*4.+b*6.,el*5.)+70.,5)+.22);mk=mw*(1.-uDay);
-  for(int k=0;k<3;k++){float f=k==0?150.:k==1?260.:430.;vec2 sp=vec2(az*cos(el)*f,el*f);vec2 sg=floor(sp);float sr=fract(sin(dot(sg,vec2(12.98,78.23)+float(k)))*43758.5);vec2 sf=fract(sp)-.5-(vec2(fract(sr*91.7),fract(sr*47.3))-.5)*.6;st+=step(k==2?.955-mw*.05:.985,sr)*smoothstep(k==0?.20:.30,.0,length(sf))*(k==0?1.5:k==1?.8:.35)*(.4+.6*fract(sr*313.));}
-  s+=(vec3(.055,.070,.125)*mk*1.25+vec3(.80,.90,1.10)*st*.55*(1.-uDay))*smoothstep(.02,.22,el);}
+  s+=vec3(.055,.070,.125)*mk*1.25*smoothstep(.02,.22,el);}
  s=mix(s,cc,cm*.74);
  float dk=smoothstep(.55,.80,vn(vec2(q.x*.8+wp+30.,q.y*2.6+wp),6))*smoothstep(.02,.09,el)*(1.-smoothstep(.22,.40,el));s=mix(s,uSk[5]*.5,dk*.5);
  // i resti della luna, sparsi in un anello
@@ -695,13 +702,17 @@ function buildSky(renderer, moonTex) {
 				uMD: V3(),
 				uSD: V3(),
 				uMK: { value: 0 },
-				uSE: { value: 0 }
+				uSE: { value: 0 },
+				uStar: { value: 0 }
 			},
 			vertexShader: 'varying vec2 vU;void main(){vU=position.xy;gl_Position=vec4(position.xy,1.,1.);}',
 			fragmentShader:
 				COMMON +
-				`varying vec2 vU;uniform sampler2D uSkA,uSkB,uMoon;uniform float uMix,uMK,uSE;uniform vec3 uMD,uSD;uniform mat4 uIP,uCW;void main(){vec4 v=uIP*vec4(vU,1.,1.);vec3 D=normalize(mat3(uCW)*(v.xyz/v.w));float az=atan(D.x,D.z),el=asin(clamp(D.y,-1.,1.));
+				`varying vec2 vU;uniform sampler2D uSkA,uSkB,uMoon;uniform float uMix,uMK,uSE,uStar;uniform vec3 uMD,uSD;uniform mat4 uIP,uCW;void main(){vec4 v=uIP*vec4(vU,1.,1.);vec3 D=normalize(mat3(uCW)*(v.xyz/v.w));float az=atan(D.x,D.z),el=asin(clamp(D.y,-1.,1.));
      vec2 su=vec2(az/6.2831853+.5,clamp((el+.08)/1.65,.002,.998));vec4 k=mix(texture2D(uSkA,su),texture2D(uSkB,su),uMix);vec3 c=k.rgb*k.rgb;c=c*c*3.;float em=0.;
+     // stelle: disegnate alla risoluzione dello schermo, mai piu piccole di un punto, cosi restano ferme quando ci si gira
+     if(uStar>.01&&el>.02){float st=0.;for(int i=0;i<3;i++){float f=i==0?150.:i==1?260.:430.;vec2 sp=vec2(az*cos(el)*f,el*f),sg=floor(sp);float sr=fract(sin(dot(sg,vec2(12.98,78.23)+float(i)))*43758.5);vec2 sf=fract(sp)-.5-(vec2(fract(sr*91.7),fract(sr*47.3))-.5)*.6;float w=i==0?.13:.19,q=max(w,uPx*f*.9);
+       st+=step(i==2?.950:.985,sr)*smoothstep(q,q*.15,length(sf))*w*w/(q*q)*(i==0?2.2:i==1?1.3:.75)*(.35+.65*fract(sr*313.));}c+=vec3(.80,.90,1.10)*st*uStar*smoothstep(.02,.22,el)*(1.-k.a*.8);}
      float a=acos(clamp(dot(D,uSD),-1.,1.)),r=.070,up=smoothstep(-.09,.02,uSD.y),lo=1.-smoothstep(.15,.7,uSD.y);
      c+=(exp(-max(a-r,0.)/.05)*mix(vec3(1.5,1.2,.8),vec3(1.6,.70,.18),lo)*.8+exp(-a/.22)*vec3(.9,.36,.10)*.8*lo)*up*(1.-k.a*.5);c=mix(c,mix(vec3(5.2,2.6,.75),vec3(6.5,4.9,2.6),max(smoothstep(-1.,1.,(el-asin(uSD.y))/r),1.-lo)),(1.-smoothstep(r*.96,r*1.03,a))*up);em=(1.-smoothstep(r*.96,r*1.2,a))*up*.55;
      if(uMK>.001&&dot(D,uMD)>.8){vec3 X=normalize(cross(vec3(0.,1.,0.),uMD))*-1.,Y=cross(uMD,X)*-1.;Y=Y.y<0.?-Y:Y;const float R=.150;vec2 q=vec2(dot(D,X),dot(D,Y))/R;float d=length(q);vec2 uv=(q-.30)/1.72*.5+.5;c+=vec3(.10,.17,.34)*(exp(-max(d-1.,0.)*1.5)*.55+exp(-max(d-1.,0.)*.9)*.20)*smoothstep(.80,.93,dot(D,uMD))*uMK;
@@ -757,6 +768,7 @@ function paintSky(renderer, all) {
 		u.uMD.value.set(...clock.moon);
 		u.uSD.value.set(...clock.sunD);
 		u.uMK.value = clock.moonK;
+		u.uStar.value = sst(-3, -13, clock.el);
 	}
 }
 

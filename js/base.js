@@ -355,13 +355,13 @@ vec3 rockAlb(vec3 p,inout vec3 n,float dist,float dust){
  float ht=nx.b*w.x+ny.b*w.y+nz.b*w.z;
  n=normalize(n+vec3(0.,a.y,a.x)*w.x*.85+vec3(b.x,0.,b.y)*w.y*.6+vec3(c.x,c.y,0.)*w.z*.85);
  float q=p.y+p.x*.05+p.z*.025+4.*n2(p.xz*.035);float b1=texture2D(uNoise,vec2(q*.62,3.5)/256.).r,b2=texture2D(uNoise,vec2(q*2.3,9.5)/256.).r,b3=texture2D(uNoise,vec2(q*.16,21.5)/256.).r;
- vec3 k=mix(vec3(.43,.165,.075),vec3(.70,.385,.205),b1);k=mix(k,vec3(.80,.60,.42),smoothstep(.62,.95,b3)*.75);k=mix(k,vec3(.31,.115,.07),smoothstep(.70,.95,b2)*.55);
+ vec3 k=mix(vec3(.43,.165,.075),vec3(.70,.385,.205),b1);k=mix(k,vec3(.68,.47,.30),smoothstep(.62,.95,b3)*.75);k=mix(k,vec3(.31,.115,.07),smoothstep(.70,.95,b2)*.55);
  float st=smoothstep(.50,.82,n2(vec2(p.x*.9+p.z*.7,p.y*.035))*.65+n2(vec2(p.x*3.1-p.z*2.7,p.y*.06))*.35)*(1.-smoothstep(.2,.6,n.y));k*=1.-.46*st;
  float l=dot(t,vec3(.333))*1.85,L=dot(T,vec3(.333))*1.85;k*=mix(1.,l,.35+.65*nf)*mix(1.,L*L,.55);k*=.55+.75*smoothstep(.12,.55,ht);
  if(dist<16.){vec3 e=texture2D(uRA,(w.x>w.y&&w.x>w.z?ux:w.y>w.z?uy:uz)*.61).rgb;k*=mix(1.,.30+dot(e,vec3(.333))*1.30,smoothstep(16.,3.,dist)*.8);} // da vicino serve una grana piu fine
  float du=smoothstep(.58,.86,n.y+.18*(ht-.5))*dust;return mix(k,vec3(.60,.345,.17)*(.85+.3*n2(p.xz*1.7)),du*.85);}
 vec3 rockLit(vec3 p,vec3 alb,vec3 n,vec3 V,float ao,float vis){
- float nl=max(dot(n,uSun),0.);vec3 c=nal(alb)*(uSunC*1.15*nl*vis+ambient(n)*1.15*ao);
+ float nl=max(dot(n,uSun),0.);vec3 c=nal(alb)*(uSunC*1.06*nl*vis+ambient(n)*1.15*ao);
  float cv=ao*(1.-ao)*4.;c+=alb*vec3(1.,.50,.24)*dot(uSunC,vec3(.333))*.30*cv*(1.-uNight*.75)*(1.-vis*nl*.6);
  c+=alb*lights(p,n);float fr=pow(1.-max(dot(n,V),0.),4.);c+=(uSunC*.10*vis+uAmbS*.05*ao)*fr;
  if(uCau>.01){float d=distance(p.xz,uPool.xz),h=p.y-uPool.y;if(d<46.&&h>-.4)c+=alb*(uSunC*.55+uAmbS*.6)*cau(p.xz*.55+vec2(p.y*.42,p.y*.31))*uCau*1.5*smoothstep(46.,8.,d)*smoothstep(26.,1.,h)*(.55-.45*n.y);}
