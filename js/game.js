@@ -47,7 +47,7 @@ const INN = {
 		"L'ala di lamiera",
 		"Penne sottili, ancora affilate. Portavano i messaggi da una torre all'altra.",
 		'Planata: in aria tieni premuto Spazio.',
-		'Planata: in aria tieni premuto il salto.'
+		'Planata: in aria tieni premuta la freccia in su.'
 	],
 	occhio: [
 		"L'occhio",
@@ -80,11 +80,13 @@ const HOW = {
 	tc: [
 		['Muoviti', 'pollice a sinistra'],
 		['Guarda', 'trascina a destra'],
-		['Attacca', 'pulsante grande'],
-		['Tavola', 'pulsante in alto a destra'],
-		['In tavola, salto alto', 'tieni salto e lascia'],
-		['Derapata e scatto', 'tieni schiva in curva'],
-		['Acrobazie', 'tieni schiva in aria']
+		['Attacca', 'lama'],
+		['Tavola', 'pulsante sopra la lama'],
+		['Salta', 'freccia in su'],
+		['Schiva', 'freccia di lato'],
+		['In tavola, salto alto', 'tieni la freccia in su e lascia'],
+		['Derapata e scatto', 'tieni la freccia curva'],
+		['Acrobazie', 'freccia curva in aria']
 	]
 };
 
@@ -533,7 +535,7 @@ function libera(p) {
 			d = 1.1 * Math.sqrt(i),
 			x = clamp(p.x + Math.cos(a) * d, -EDGE + 14, EDGE - 14),
 			z = clamp(p.z + Math.sin(a) * d, -EDGE + 14, EDGE - 14);
-		for (const y0 of p.y > groundAt(x, z) + 1.5 ? [p.y, groundAt(x, z)] : [groundAt(x, z)]) {
+		for (const y0 of p.y > groundAt(x, z) + 0.3 ? [p.y, groundAt(x, z)] : [groundAt(x, z)]) {
 			const y = surfAt(x, y0, z, 0.8).y;
 			if (Math.abs(y - y0) < 1.2 && freeAt(x, y, z)) return p.set(x, y, z);
 		}
@@ -619,7 +621,7 @@ function setBoard(on) {
 		hintOnce(
 			'ride',
 			'Scendi lungo le dune per prendere velocità. Tieni premuto Spazio e lascialo sulla cresta per saltare più in alto.',
-			'Scendi lungo le dune per prendere velocità. Tieni premuto il salto e lascialo sulla cresta per andare più in alto.',
+			'Scendi lungo le dune per prendere velocità. Tieni premuta la freccia in su e lasciala sulla cresta per saltare più in alto.',
 			6.5
 		);
 	}
@@ -839,7 +841,7 @@ function stepStudy(dt) {
 				}
 			}
 		if (!b) {
-			m = 2.4;
+			m = 2.8; // con 2.4 il nucleo dei gradoni, sopra la sua pedana, restava fuori portata per due centimetri
 			for (const q of items)
 				if (!q.got) {
 					const d = Math.hypot(q.p[0] - h.pos.x, q.p[1] - h.pos.y - 1, q.p[2] - h.pos.z);
@@ -905,7 +907,8 @@ function count() {
 		return `${a.filter(i => i.got).length} di ${a.length}`;
 	};
 	$('cnt').innerHTML = `Nuclei ${n('nucleo')}<br>Pezzi ${n('pezzo')}`;
-	$('cnt2').textContent = `Nuclei riaccesi: ${n('nucleo')}. Pezzi trovati: ${n('pezzo')}.`;
+	$('cnt2').textContent =
+		`Innesti capiti: ${SIX.filter(has).length} di 6. Nuclei riaccesi: ${n('nucleo')}. Pezzi trovati: ${n('pezzo')}.`;
 }
 function learn(b) {
 	b.studied = true;
@@ -936,6 +939,7 @@ function dress() {
 	hero.blades.forEach((m, i) => (m.visible = i === lv));
 	$('imp').innerHTML = SIX.map(k => `<span class="${has(k) ? 'on' : ''}">${ICO(k)}</span>`).join('');
 	drawPad();
+	count();
 	return up;
 }
 function openCard(k) {
@@ -976,6 +980,7 @@ function closeCard() {
 			game.cine.d = 5.5;
 			SFX.bloom(true);
 			say("Hai capito tutto quello che c'era. La porta si è accesa: attraversala.", 7);
+			game.hints.pt = 1;
 			game.after = null;
 		};
 	else
@@ -1659,10 +1664,25 @@ function hints() {
 		hintOnce(
 			'drf',
 			'In curva tieni premuto Maiusc per derapare. Più a lungo derapi, più forte è lo scatto quando lasci.',
-			'In curva tieni premuto schiva per derapare. Più a lungo derapi, più forte è lo scatto quando lasci.',
+			'In curva tieni premuta la freccia curva per derapare. Più a lungo derapi, più forte è lo scatto quando lasci.',
 			6.5
 		);
 	if (game.play > 9) hintOnce('bd', 'Premi F per salire sulla tavola.', 'Tocca il pulsante con la tavola per salirci.', 5);
+	const lit = world.gate.goal > 0;
+	if (!lit && !game.foe && !SIX.some(has)) {
+		// lo scopo del gioco, in due volte
+		if (game.play > 22)
+			hintOnce(
+				'sc',
+				'La città è spenta. Ogni palazzo ha il suo animale: battilo e studia il suo innesto, e il palazzo riprende colore.',
+				'',
+				8
+			);
+		if (game.play > 45) hintOnce('s2', 'Quando avrai capito tutti e sei gli innesti, la porta ad anello si accenderà.', '', 6);
+	}
+	const toGate = Math.hypot(h.pos.x - GATE[0], h.pos.z - GATE[1]);
+	if (!lit && toGate < 130) hintOnce('ps', 'La porta è spenta. Si accende quando avrai capito tutti e sei gli innesti.', '', 6);
+	if (lit && !game.won && toGate > 130) hintOnce('pt', 'La porta ad anello è accesa: attraversala.', '', 6);
 	const f = game.foe;
 	if (f) {
 		hintOnce(
@@ -1675,7 +1695,7 @@ function hints() {
 			hintOnce(
 				'dg',
 				"L'innesto si accende: sta per colpire. Maiusc per schivare.",
-				"L'innesto si accende: sta per colpire. Tocca schiva.",
+				"L'innesto si accende: sta per colpire. Tocca la freccia di lato per schivare.",
 				4.5
 			);
 		if (f.st === 'wind' && f.mode === 'ring') hintOnce('rg', "L'onda si salta.", '', 3);
@@ -2181,7 +2201,7 @@ function win() {
 	const m = (game.play / 60) | 0,
 		s = Math.round(game.play % 60);
 	$('es').textContent =
-		`Hai studiato ${game.done.length} innesti in ${m} ${m === 1 ? 'minuto' : 'minuti'} e ${s} secondi. La città ricorda di nuovo i suoi colori.`;
+		`Hai studiato ${game.done.length} innesti in ${m} ${m === 1 ? 'minuto' : 'minuti'} e ${s} ${s === 1 ? 'secondo' : 'secondi'}. La città ricorda di nuovo i suoi colori.`;
 	$('fade').style.opacity = 0.92;
 	SFX.bloom(true);
 	poi(1.2, () => {
