@@ -943,9 +943,13 @@ function castShadow(renderer, c, i, p) {
 		]) {
 			for (const o of sc.children) o.visible = !!f(o);
 			sc.overrideMaterial = m;
-			if (m === depthProp) for (const o of props.K) [o.count, o.userData.near] = [o.userData.near, o.count];
+			const swap = () => {
+				if (m === depthProp) for (const o of props.K) [o.count, o.userData.near] = [o.userData.near, o.count];
+				else [hero.skin.geometry, hero.lite] = [hero.lite, hero.skin.geometry];
+			};
+			swap();
 			renderer.render(sc, k);
-			if (m === depthProp) for (const o of props.K) [o.count, o.userData.near] = [o.userData.near, o.count];
+			swap();
 		}
 		renderer.autoClear = ac;
 	}
@@ -965,6 +969,7 @@ function shadows(renderer, h, force) {
 		dt = clamp(U.uT.value - shT, 0, 0.1);
 	shT = U.uT.value;
 	castShadow(renderer, a, 0, p);
+	casc.fresh = false; // vero nei fotogrammi in cui si rifa una carta lontana
 	shN++;
 	const renew = (q, i, at, T) => {
 		if (!force) {
@@ -974,6 +979,7 @@ function shadows(renderer, h, force) {
 			U['uM' + i].value.copy(U['uM' + i + 'b'].value);
 		}
 		castShadow(renderer, q, i, at);
+		casc.fresh = true;
 		q.f = force ? 1 : 0;
 		q.T = T;
 	};

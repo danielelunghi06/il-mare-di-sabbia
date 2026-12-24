@@ -103,8 +103,13 @@ function drawWater(R) {
 		Y = world.poolY,
 		p = cam.position,
 		u = water.u;
+	if (casc.fresh && u.uRK.value > 0) return; // questo fotogramma rifa gia un'ombra lontana: vale il riflesso di prima
 	u.uRK.value = 0;
-	if (!water.near || p.y < Y + 0.05 || Math.hypot(p.x - POOL[0], p.z - POOL[1]) > 62) return;
+	// la seconda ripresa costa: si fa solo se lo specchio e in campo e abbastanza vicino da distinguere che cosa riflette
+	const far = Math.hypot(p.x - POOL[0], p.z - POOL[1]);
+	if (!water.near || p.y < Y + 0.05 || far > 54) return;
+	_fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+	if (!_fr.intersectsObject(water.m)) return;
 	// telecamera specchiata sotto il pelo dell'acqua
 	const e = cam.matrixWorld.elements;
 	c.position.set(p.x, 2 * Y - p.y, p.z);
@@ -144,11 +149,13 @@ function drawWater(R) {
 	U.uCam.value.copy(c.position);
 	R.setRenderTarget(water.rt);
 	R.clear();
+	[hero.skin.geometry, hero.lite] = [hero.lite, hero.skin.geometry];
 	R.render(sc, c);
+	[hero.skin.geometry, hero.lite] = [hero.lite, hero.skin.geometry];
 	R.setRenderTarget(null);
 	U.uCam.value.copy(p);
 	sc.children.forEach((o, i) => (o.visible = vis[i]));
 	d.uIP.value.copy(save[0]);
 	d.uCW.value.copy(save[1]);
-	u.uRK.value = 1;
+	u.uRK.value = sst(54, 44, far);
 }

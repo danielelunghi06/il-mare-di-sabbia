@@ -48,7 +48,7 @@ function stoneGeo(sd, fl) {
 		d = [0.62, 0.39, 0.24],
 		k = r();
 	b.ball([0, 0.1, 0], 1, {
-		m: 14,
+		m: 11,
 		R: v => {
 			let q = mul(v, 1 + 0.22 * pn(v[0] * 1.3 + sd, v[2] * 1.3 + v[1]));
 			for (const [n, l] of cut) {

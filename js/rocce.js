@@ -73,6 +73,36 @@ function smussa(P, N, A, I, top) {
 	}
 	return [new Float32Array(p), new Int8Array(n.map(v => clamp(v * 127, -127, 127))), new Uint8Array(a), new Uint16Array(ix)];
 }
+// Pezzi piccoli che condividono gli stessi vertici: ogni ripresa (occhio, ombre, riflesso) disegna solo quelli che vede.
+function pieces(g, max = 7000) {
+	const P = g.attributes.position.array,
+		I = g.index.array,
+		out = [],
+		v = new THREE.Vector3(),
+		cut = T => {
+			const B = new THREE.Box3();
+			for (const t of T) for (let c = 0; c < 3; c++) B.expandByPoint(v.fromArray(P, I[t * 3 + c] * 3));
+			if (T.length > max) {
+				B.getSize(v);
+				const a = v.x > v.y && v.x > v.z ? 0 : v.y > v.z ? 1 : 2,
+					m = (B.min.getComponent(a) + B.max.getComponent(a)) / 2,
+					L = T.filter(t => P[I[t * 3] * 3 + a] < m);
+				if (L.length && L.length < T.length) {
+					cut(L);
+					return cut(T.filter(t => P[I[t * 3] * 3 + a] >= m));
+				}
+			}
+			const q = new THREE.BufferGeometry(),
+				ix = new Uint16Array(T.length * 3);
+			for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+			T.forEach((t, i) => ix.set(I.subarray(t * 3, t * 3 + 3), i * 3));
+			q.setIndex(new THREE.BufferAttribute(ix, 1));
+			q.boundingSphere = B.getBoundingSphere(new THREE.Sphere());
+			out.push(q);
+		};
+	cut(Uint32Array.from({ length: I.length / 3 }, (_, i) => i));
+	return out;
+}
 function decodeRock(d, k) {
 	const parts = d.parts.map(p => {
 		const q = new Uint16Array(b64u8(p.p).buffer),
@@ -92,8 +122,7 @@ function decodeRock(d, k) {
 		g.setAttribute('normal', new THREE.BufferAttribute(N2, 4, true));
 		g.setAttribute('aO', new THREE.BufferAttribute(A2, 1, true));
 		g.setIndex(new THREE.BufferAttribute(I2, 1));
-		g.computeBoundingSphere();
-		return { g, P, I };
+		return { G: pieces(g), P, I };
 	});
 	// triangoli in una griglia vista dall'alto: serve a camminare, urtare, tenere la telecamera fuori dalla roccia
 	const cs = k === 'a' || k === 'b' ? 3 : k === 't5' || k === 't4' ? 1 : 2,
@@ -140,8 +169,8 @@ function buildRocks(data) {
 		const t = rockT[r.k],
 			y = groundAt(r.x, r.z) - (r.k === 't5' ? 0.35 * r.s : 0);
 		rockI.push({ ...r, t, y, c: Math.cos(r.a), n: Math.sin(r.a), h: t.hi[1] * r.s });
-		for (const p of t.parts) {
-			const m = new THREE.Mesh(p.g, mat);
+		for (const g of t.parts.flatMap(p => p.G)) {
+			const m = new THREE.Mesh(g, mat);
 			m.position.set(r.x, y, r.z);
 			m.rotation.y = r.a;
 			m.scale.setScalar(r.s);
@@ -149,7 +178,8 @@ function buildRocks(data) {
 			m.matrixAutoUpdate = false;
 			m.userData.st = true;
 			m.userData.near = r.k === 't5';
-			m.userData.cave = r.k === 'a'; // si specchia nell'acqua
+			const b = _v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
+			m.userData.cave = r.k === 'a' && Math.hypot(b.x - POOL[0], b.z - POOL[1]) - g.boundingSphere.radius * r.s < 50; // si specchia nell'acqua
 			world.scene.add(m);
 		}
 	}

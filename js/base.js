@@ -368,6 +368,28 @@ vec3 rockLit(vec3 p,vec3 alb,vec3 n,vec3 V,float ao,float vis){
  return c;}
 `;
 
+// Stessi vertici, meno triangoli: quelli che cadono nella stessa casella si fondono.
+function lite(g, cell) {
+	const P = g.attributes.position.array,
+		I = g.index.array,
+		first = new Map(),
+		to = new Uint32Array(P.length / 3),
+		ix = [],
+		q = new THREE.BufferGeometry();
+	for (let i = 0; i < to.length; i++) {
+		const k = [0, 1, 2].map(c => Math.round(P[i * 3 + c] / cell)).join();
+		if (!first.has(k)) first.set(k, i);
+		to[i] = first.get(k);
+	}
+	for (let t = 0; t < I.length; t += 3) {
+		const [a, b, c] = [to[I[t]], to[I[t + 1]], to[I[t + 2]]];
+		if (a !== b && b !== c && a !== c) ix.push(a, b, c);
+	}
+	for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+	q.setIndex(ix);
+	return q;
+}
+
 // ---------------------------------------------------------------- forme disegnate (spigoli a inchiostro)
 class Tech {
 	constructor() {
