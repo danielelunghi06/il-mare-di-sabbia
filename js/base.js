@@ -766,8 +766,13 @@ void main(){
  vec2 sc=vec2(vU.x*150.,a*30.);sc.x+=.5*mod(floor(sc.y),2.);vec2 f=fract(sc)-.5;float sca=1.-smoothstep(.22,.52,length(f*vec2(.9,1.)));c*=.62+.5*sca;gl=.35*sca;
  #endif
  float nf=clamp(1.-dist/45.,0.,1.);
- vec3 q=vP*uBump;float h0=tri(q,n);vec3 e=vec3(.7,0.,0.);
- vec3 gr=vec3(tri(q+e.xyy,n)-h0,tri(q+e.yxy,n)-h0,tri(q+e.yyx,n)-h0);float sm=1.-.82*step(1.5,vU.x);n=normalize(n-gr*.9*nf*sm);c*=mix(1.,.80+.42*h0,sm);
+ #ifdef RAGAZZO
+ const float K=.42;vec3 q=vP*uBump*1.6; // stoffa: trama fine, non cuoio
+ #else
+ const float K=1.;vec3 q=vP*uBump;
+ #endif
+ float h0=tri(q,n);vec3 e=vec3(.7,0.,0.);
+ vec3 gr=vec3(tri(q+e.xyy,n)-h0,tri(q+e.yxy,n)-h0,tri(q+e.yyx,n)-h0);float sm=1.-.82*step(1.5,vU.x);n=normalize(n-gr*.9*K*nf*sm);c*=mix(1.,1.+(.42*h0-.20)*K,sm);
  float vis=min(terrVis(vW),shad(vW+n*.07*step(2.5,vU.x),n)),ao=max(texture2D(uGA,(vW.xz+${HALF.toFixed(1)})/${SIZE.toFixed(1)}).r,.30);
  float nl=dot(n,uSun);float wr=max((nl+.22)/1.22,0.);
  vec3 lit=nal(c)*(uSunC*wr*vis+ambient(n)*1.25*ao);
