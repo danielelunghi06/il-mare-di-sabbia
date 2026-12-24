@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Il mare di sabbia</title>
+<meta name="description" content="Gioco d'azione ed esplorazione in terza persona in un deserto con giorno e notte. Un ragazzo a piedi o su una tavola entra in undici palazzi di forme diverse, riaccende i loro nuclei, sale con gli ascensori, attraversa una gola con una sala scavata nella roccia e affronta animali con innesti robotici. Natura realistica, tecnologia disegnata come in un anime cyberpunk. Open world, avventura 3D per tablet, computer e telefono.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta property="og:title" content="Il mare di sabbia">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#7a3a22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mare di sabbia">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/icona-192.png">
+<link rel="apple-touch-icon" href="img/icona-180.png">
+<style>
+@font-face{font-family:'Chakra Petch';font-style:normal;font-weight:500;font-display:swap;src:url(font/chakra-petch-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Chakra Petch';font-style:normal;font-weight:600;font-display:swap;src:url(font/chakra-petch-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Chakra Petch';font-style:normal;font-weight:700;font-display:swap;src:url(font/chakra-petch-latin-700-normal.woff2) format('woff2')}
+:root{color-scheme:dark;--ink:#0b0d14;--yel:#f2c91b;--pap:#efe6d2;--pet:#0d2c38;--cya:#19c8ff;--mag:#ff2a7a;--rust:#5a2413}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#7a3a22;color:var(--pap);font:500 16px/1.45 "Chakra Petch",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid var(--cya);outline-offset:3px}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+.pan{background:var(--pap);color:var(--ink);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;background:var(--yel);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);font-weight:700;font-size:19px;touch-action:manipulation}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.btn.w{background:var(--pap)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Il gioco: un deserto con palazzi in cui entrare, montagne e una luna spezzata"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+#hud.on{opacity:1}
+#life{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:min(250px,44vw)}
+#life .bar{height:18px;background:var(--ink);border:3px solid var(--ink);position:relative}
+#life .bar i{position:absolute;inset:0;width:100%;background:var(--mag);transform-origin:0 50%}
+#life .bar i.g{background:var(--pap)}
+#cnt{margin-top:8px;font-weight:700;font-size:15px;line-height:1.3;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 6px var(--ink)}
+#imp{display:flex;gap:5px;margin-top:8px}
+#imp span{width:26px;height:26px;border:2px solid var(--ink);background:var(--pap);display:grid;place-items:center;color:#8b8577}
+#imp span.on{background:var(--yel);color:var(--ink)}
+#imp svg,.ab svg{width:78%;height:78%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#top{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;pointer-events:auto}
+#top button{width:44px;height:44px;background:var(--pap);color:var(--ink);border:3px solid var(--ink);display:grid;place-items:center;touch-action:manipulation}
+#top svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#foe{position:absolute;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);width:min(300px,38vw);text-align:center;font-weight:700;font-size:15px;text-shadow:0 1px 0 var(--ink),0 0 6px var(--ink)}
+#foe div{height:9px;background:var(--ink);border:2px solid var(--ink);margin-top:3px}
+#foe i{display:block;height:100%;background:var(--yel);transform-origin:0 50%}
+#msg{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:min(560px,88vw);text-align:center;font-weight:600;font-size:clamp(16px,2.3vw,21px);line-height:1.3;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 10px rgba(11,13,20,.9);opacity:0;transition:opacity .35s}
+#msg.on{opacity:1}
+#lines{position:absolute;inset:0;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 52%,rgba(11,13,20,.92) 0 .9deg,transparent .9deg 4.3deg,rgba(255,255,255,.85) 4.3deg 4.7deg,transparent 4.7deg 9deg);-webkit-mask:radial-gradient(circle at 50% 52%,transparent 34%,#000 78%);mask:radial-gradient(circle at 50% 52%,transparent 34%,#000 78%)}
+#red{position:absolute;inset:0;opacity:0;box-shadow:inset 0 0 120px 30px var(--mag)}
+#stick{position:absolute;width:124px;height:124px;border:3px solid var(--ink);background:rgba(239,230,210,.24);border-radius:50%;transform:translate(-50%,-50%);display:none}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--pap);border:3px solid var(--ink)}
+#pad{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:238px;height:226px;display:none}
+.ab{position:absolute;display:grid;place-items:center;border:3px solid var(--ink);background:var(--pap);color:var(--ink);border-radius:50%;pointer-events:auto;overflow:hidden}
+.ab.y{background:var(--yel)}
+.ab.dn{filter:brightness(.8);transform:scale(.94)}
+.ab b{position:absolute;inset:0;background:rgba(11,13,20,.62);transform-origin:50% 100%;transform:scaleY(0)}
+.ab svg{position:relative;width:56%;height:56%}
+#keys{position:absolute;right:16px;bottom:16px;display:none;gap:8px}
+#keys .ab{position:relative;width:56px;height:56px;pointer-events:none}
+#keys .kb{display:grid;justify-items:center;gap:3px;width:62px}
+#keys u{font-size:15px;font-weight:700;text-decoration:none;line-height:1;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 6px var(--ink)}
+#stu{position:absolute;left:50%;bottom:max(24%,120px);transform:translateX(-50%);pointer-events:auto;display:none;gap:12px;padding:0 24px 0 12px;touch-action:none}
+#stu svg{width:38px;height:38px}
+body.tc #pad{display:block}body.pc #keys{display:flex}
+@media (max-height:430px){#pad{transform:scale(.88);transform-origin:100% 100%}#msg{bottom:12%}}
+@media (max-width:520px){#foe{top:78px;width:52vw}#msg{bottom:275px}#stu{bottom:360px}}
+</style>
+<div id="hud">
+  <div id="lines"></div><div id="red"></div>
+  <div id="life"><div class="bar" role="img" aria-label="Salute"><i class="g"></i><i class="h"></i></div><div id="imp"></div><div id="cnt"></div></div>
+  <div id="foe" hidden><span></span><div><i></i></div></div>
+  <div id="top"><button id="snd" aria-label="Audio"></button><button id="pau" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="msg" role="status"></div>
+  <div id="stick"><i></i></div>
+  <div id="pad"></div><div id="keys"></div>
+  <button id="stu" class="btn"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#0b0d14" stroke-opacity=".25" stroke-width="6"/><circle id="arc" cx="20" cy="20" r="16" fill="none" stroke="#0b0d14" stroke-width="6" stroke-dasharray="0 101" transform="rotate(-90 20 20)"/></svg><span></span></button>
+</div>
+
+<style>
+.scr{position:fixed;inset:0;display:grid;align-items:end;padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(24px,5vw);overflow:auto;touch-action:pan-y}
+#title h1{margin:0;font-weight:700;font-size:clamp(42px,8.6vw,104px);line-height:.95;color:#fff;text-shadow:3px 4px 0 var(--ink)}
+#title p{margin:12px 0 18px;font-size:clamp(17px,2vw,21px);font-weight:600;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 9px var(--ink);max-width:34em}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+#load{height:14px;width:min(360px,80vw);border:3px solid var(--ink);background:var(--ink)}
+#load i{display:block;height:100%;background:var(--yel);transform-origin:0 50%;transform:scaleX(.02)}
+.how{margin:20px 0 0;padding:14px 18px;max-width:660px}
+.how dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:3px 22px;font-size:15px}
+.how div{display:flex;justify-content:space-between;gap:12px}
+.how dt{font-weight:500}.how dd{margin:0;font-weight:700;text-align:right}
+#card,#end,#menu{align-items:center;justify-items:center;background:rgba(11,13,20,.42)}
+#card .pan,#end .pan,#menu .pan{width:min(620px,100%);padding:22px 24px 24px}
+#card .in{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:8px 24px;align-items:center}
+#card canvas{width:100%;aspect-ratio:1;background:#fbf6ea;border:3px solid var(--ink)}
+#card h2,#end h2,#menu h2{margin:0;font-size:32px;line-height:1.05}
+#card p,#end p{margin:8px 0 0;font-size:17px}
+#card .use{background:var(--pet);color:#fff;padding:10px 13px;margin-top:14px;font-weight:600}
+#card .btn,#end .row,#menu .row{margin-top:18px}
+@media (max-width:480px){#card .in{grid-template-columns:minmax(0,1fr)}#card canvas{width:150px}.how dl{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:460px){#title p{margin:6px 0 10px}.how{margin-top:12px;padding:8px 14px}.how dl{font-size:14px;gap:0 22px}#title h1{font-size:44px}}
+#fade{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 1s}
+</style>
+<main id="title" class="scr"><div>
+  <h1>Il mare di sabbia</h1>
+  <p id="sub">Prima zona. La città non risponde più a nessuno. Tu sei l'unico che si ferma a capirla.</p>
+  <div id="load" role="progressbar" aria-label="Preparo il deserto"><i></i></div>
+  <div id="go" class="row" hidden><button id="play" class="btn">Gioca</button><button id="anew" class="btn w" hidden>Ricomincia da capo</button></div>
+  <div class="how pan" id="how"></div>
+</div></main>
+<section id="card" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="ct"><div class="in"><canvas id="sk" width="380" height="380" aria-hidden="true"></canvas><div><h2 id="ct"></h2><p id="cd"></p><p id="cu" class="use"></p></div></div><button id="cok" class="btn">Fatto mio</button></div></section>
+<section id="menu" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="mt"><h2 id="mt">Pausa</h2><div class="how" id="how2" style="padding:0;margin-top:12px"></div><p id="cnt2" style="margin:12px 0 0;font-weight:600"></p><div class="row"><button id="res" class="btn">Riprendi</button><button id="ora" class="btn w">Passa alla notte</button><button id="rst" class="btn w">Ricomincia da capo</button></div></div></section>
+<section id="end" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="et"><h2 id="et">La porta è aperta</h2><p id="es"></p><p>Di là c'è la prossima zona, ancora da costruire.</p><div class="row"><button id="stay" class="btn">Resta a esplorare</button><button id="again" class="btn w">Ricomincia da capo</button></div></div></section>
+<div id="fade"></div>
+
+<script src="lib/three.min.js"></script>
+<script>if (typeof THREE === 'undefined') { document.getElementById('sub').textContent = 'Non riesco a caricare la libreria 3D. Controlla la connessione e ricarica la pagina.'; document.getElementById('load').hidden = true; }</script>
+<script src="js/base.js"></script>
+<script src="js/world.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/beasts.js"></script>
+<script src="js/rocce.js"></script>
+<script src="js/palazzi.js"></script>
+<script src="js/resa.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
