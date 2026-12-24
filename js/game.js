@@ -494,16 +494,20 @@ function surfAt(x, y, z, up = 0.65) {
 	return b;
 }
 function lowEdge(h, p, hit) {
-	// sotto la parte bassa di una rampa non si passa: ci si scorre accanto
+	// sotto la parte bassa di una rampa non si passa: ci si scorre accanto. Chi c'e gia puo solo andare verso l'alto
 	const H = h.board ? 1.35 : 1.6,
-		n = bldLow(...p, H);
-	if (!n || bldLow(h.pos.x, h.pos.y, h.pos.z, H)) return;
-	const dx = p[0] - h.pos.x,
+		low = bldLow(...p, H);
+	if (!low) return;
+	const now = bldLow(h.pos.x, h.pos.y, h.pos.z, H);
+	if (now && low.t >= now.t - 1e-3) return;
+	const n = low.n,
+		dx = p[0] - h.pos.x,
 		dz = p[2] - h.pos.z,
 		v = dx * n[0] + dz * n[2];
 	p[0] = h.pos.x + dx - n[0] * v;
 	p[2] = h.pos.z + dz - n[2] * v;
-	if (v >= 0 || bldLow(...p, H)) {
+	const q = bldLow(...p, H);
+	if (v >= 0 || (q && !(now && q.t >= now.t - 1e-3))) {
 		p[0] = h.pos.x;
 		p[2] = h.pos.z;
 	}

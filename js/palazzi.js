@@ -2246,7 +2246,7 @@ function bldCeil(x, y0, y1, z) {
 	return false;
 }
 function bldLow(x, y, z, h) {
-	// un piano troppo basso per starci sotto in piedi: restituisce la direzione in cui la testa si libera
+	// un piano troppo basso per starci sotto in piedi: quanto spazio lascia (t) e da che parte la testa si libera (n)
 	for (const b of blds) {
 		if (farB(b, x, z, 2)) continue;
 		const p = b.L(x, y + 0.2, z);
@@ -2254,7 +2254,7 @@ function bldLow(x, y, z, h) {
 			const t = planeAt(b, p, s.a, s.b, s.c - 0.4, s.P);
 			if (t === null || t <= 0 || t >= h - 0.2) continue;
 			const l = Math.hypot(s.a, s.b);
-			return l < 0.03 ? [0, 0, 0] : nrm([b.R[0][0] * s.a + b.R[2][0] * s.b, 0, b.R[0][2] * s.a + b.R[2][2] * s.b]);
+			return { t, n: l < 0.03 ? [0, 0, 0] : nrm([b.R[0][0] * s.a + b.R[2][0] * s.b, 0, b.R[0][2] * s.a + b.R[2][2] * s.b]) };
 		}
 	}
 	return null;
