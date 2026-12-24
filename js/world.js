@@ -1150,11 +1150,13 @@ function buildDust() {
 			blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 			vertexShader:
 				COMMON +
-				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;void main(){vA=aA;vW=position;vL=aA.y>0.&&aA.z<2.9&&(aA.z<1.5||aA.z>2.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);}`,
+				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vA=aA;vW=position;vD=vec2(1.,0.);vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));}}`,
 			fragmentShader:
 				COMMON +
-				`varying vec4 vA;varying vec3 vW;varying float vL;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
-   if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*150.+vA.w*50.)*.55+n2(g*67.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+S*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.38*sun+lights(vW,vec3(0.,1.,0.))));}
+				`varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
+   if(vA.z>3.5){ // velo strappato dalle creste: allungato lungo il vento
+    vec2 w=vec2(q.x,-q.y),g=vec2(dot(w,vD),dot(w,vec2(-vD.y,vD.x)));float n=nS(vec2(g.x*5.,g.y*15.)+vA.w*80.).r*.6+nS(vec2(g.x*14.,g.y*46.)+vA.w*30.).g*.4;a=smoothstep(1.,.10,length(g*vec2(2.05,4.4))+(n-.5)*1.05)*vA.y*nf;c=outc(nal(vec3(.70,.50,.335))*(uAmbA*.55+uAmbT*.55+uAmbS*.15+S*(.34+.42*smoothstep(.22,.75,uEl))+S*.6*sun+lights(vW,vec3(0.,1.,0.))));}
+   else if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*150.+vA.w*50.)*.55+n2(g*67.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+S*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.38*sun+lights(vW,vec3(0.,1.,0.))));}
    else if(vA.z<.5){float n=nS(gl_PointCoord*5.+vA.w*90.).r*.65+nS(gl_PointCoord*13.+vA.w*40.).g*.35;a=(1.-smoothstep(.10,1.,r+n*.7-.25))*vA.y*nf*(1.-.35*uNight);c=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+S*(.22+.62*smoothstep(.22,.75,uEl))+S*.75*sun+lights(vW,vec3(0.,1.,0.))));}
    else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
    else{float s=max(abs(q.x),abs(q.y))*2.;a=step(s,.96)*vA.y;c=s>.62?vec3(.03,.035,.05):mix(vec3(.15,.95,1.),vec3(1.,.12,.55),step(.5,fract(vA.w*3.)));if(vA.w>.8)c=s>.62?vec3(.03,.035,.05):vec3(1.,.9,.2);}
@@ -1166,7 +1168,7 @@ function buildDust() {
 	world.scene.add(m);
 	dust.a.fill(0);
 }
-// kind: 0 nuvola, 1 granello, 2 scheggia disegnata, 3 spruzzo di sabbia fitta
+// kind: 0 nuvola, 1 granello, 2 scheggia disegnata, 3 spruzzo di sabbia fitta, 4 velo che il vento strappa dalle creste
 function puff(x, y, z, vx, vy, vz, size, life, kind = 0, grav = 0) {
 	const i = (dust.i = (dust.i + 1) % DUST);
 	dust.p.set([x, y, z], i * 3);
@@ -1210,7 +1212,8 @@ function stepDust(dt) {
 			t = 1 - l[i] / m[i],
 			o = i * 3;
 		v[o + 1] -= g[i] * dt;
-		if (k < 0.5) {
+		if (k > 3.5) v[o + 1] -= 0.22 * dt;
+		else if (k < 0.5) {
 			v[o] *= dr;
 			v[o + 1] *= dr;
 			v[o + 2] *= dr;
@@ -1223,17 +1226,21 @@ function stepDust(dt) {
 		p[o + 1] += v[o + 1] * dt;
 		p[o + 2] += v[o + 2] * dt;
 		a[i * 4] =
-			k > 2.5
-				? s[i] * (0.45 + 1.15 * Math.sqrt(t))
-				: k < 0.5
-					? s[i] * (0.45 + 1.5 * Math.sqrt(t))
-					: s[i] * (k > 1.5 ? 1 - t * 0.7 : 1);
+			k > 3.5
+				? s[i] * (1.5 + 3.4 * Math.sqrt(t))
+				: k > 2.5
+					? s[i] * (0.45 + 1.15 * Math.sqrt(t))
+					: k < 0.5
+						? s[i] * (0.45 + 1.5 * Math.sqrt(t))
+						: s[i] * (k > 1.5 ? 1 - t * 0.7 : 1);
 		a[i * 4 + 1] =
-			k > 2.5
-				? 0.92 * Math.min(1, t * 16) * Math.min(1, (1 - t) * 1.7)
-				: k < 0.5
-					? 0.34 * Math.min(1, t * 9) * (1 - t) * (1 - t * 0.3)
-					: Math.min(1, l[i] * 6);
+			k > 3.5
+				? Math.min(1, t * 6) * (1 - t)
+				: k > 2.5
+					? 0.92 * Math.min(1, t * 16) * Math.min(1, (1 - t) * 1.7)
+					: k < 0.5
+						? 0.34 * Math.min(1, t * 9) * (1 - t) * (1 - t * 0.3)
+						: Math.min(1, l[i] * 6);
 	}
 	dust.geo.attributes.position.needsUpdate = dust.geo.attributes.aA.needsUpdate = true;
 }

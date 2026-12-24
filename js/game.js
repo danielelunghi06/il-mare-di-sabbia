@@ -1621,16 +1621,10 @@ function tick(dt) {
 	clothHero(Math.max(k, 0.002), game.t);
 	stepRide(k);
 	stepDust(k);
-	if (!hero.indoor && Math.random() < dt * 5) {
-		const a = Math.random() * TAU,
-			r = 6 + Math.random() * 18,
-			x = hero.pos.x + Math.cos(a) * r,
-			z = hero.pos.z + Math.sin(a) * r;
-		puff(x, groundAt(x, z) + 0.15, z, WIND[0], 0.25, WIND[2], 1.6, 1.8);
-	}
 	stepCam(dt);
 	stepProps();
 	stepWhirls(dt);
+	stepCrests(dt);
 	stepLights(dt, hero.board ? hero.dir : camS.yaw);
 	stepAir(dt);
 	stepWater(dt);

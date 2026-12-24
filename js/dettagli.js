@@ -481,3 +481,43 @@ function stepWhirls(dt) {
 		w.m.matrixWorld.copy(w.m.matrix);
 	}
 }
+
+// ---------------------------------------------------------------- creste: il vento strappa la sabbia dal filo delle dune
+const crest = { n: 0 };
+function stepCrests(dt) {
+	if (arm.on) return;
+	const gust = 0.55 + 0.45 * Math.sin(game.t * 0.37) * Math.sin(game.t * 0.11 + 1); // il vento va a folate
+	crest.n = Math.min(crest.n + dt * 330 * gust, 16); // tentativi: uno su sette trova una cresta
+	while (crest.n > 1) {
+		crest.n--;
+		// un punto a caso davanti a chi guarda, poi si sale controvento fino al filo piu vicino
+		const a = Math.atan2(cam.position.x - camS.tgt.x, cam.position.z - camS.tgt.z) + Math.PI + (Math.random() - 0.5) * 1.9,
+			r = 9 + 115 * Math.pow(Math.random(), 0.75);
+		let x = cam.position.x + Math.sin(a) * r,
+			z = cam.position.z + Math.cos(a) * r,
+			y = groundAt(x, z);
+		for (let i = 0; i < 9; i++) {
+			const X = x - WN[0] * 1.6,
+				Z = z - WN[2] * 1.6,
+				Y = groundAt(X, Z);
+			if (Y <= y) break;
+			x = X;
+			z = Z;
+			y = Y;
+		}
+		const drop = y - groundAt(x + WN[0] * 3, z + WN[2] * 3); // quanto scende di la: solo le creste vere fumano
+		if (drop < 0.7 || GA[gaAt(x, z)] < 200) continue;
+		const k = sst(0.7, 1.9, drop) * gust;
+		puff(
+			x + (Math.random() - 0.5) * 2,
+			y + 0.05,
+			z + (Math.random() - 0.5) * 2,
+			WIND[0] * (1.5 + Math.random()),
+			0.35 + 0.5 * Math.random(),
+			WIND[2] * (1.5 + Math.random()),
+			(1 + r * 0.014 + 1.6 * Math.random()) * (0.6 + 0.6 * k),
+			1.4 + 1.6 * Math.random(),
+			4
+		);
+	}
+}
