@@ -70,7 +70,8 @@ function airTest(R) {
 		sc = new THREE.Scene(),
 		m = new THREE.Mesh(world.tri),
 		c = new THREE.Camera(),
-		mk = (v, f, u = {}) => new THREE.ShaderMaterial({ vertexShader: v, fragmentShader: 'precision highp float;' + f, uniforms: u });
+		mk = (v, f, u = {}) =>
+			new THREE.ShaderMaterial({ vertexShader: v, fragmentShader: 'precision highp float;' + f, uniforms: u });
 	m.frustumCulled = false;
 	sc.add(m);
 	try {
@@ -80,9 +81,13 @@ function airTest(R) {
 		R.clear();
 		R.render(sc, c);
 		const a = m.material;
-		m.material = mk('void main(){gl_Position=vec4(position.xy,0.,1.);}', 'uniform sampler2D tD;void main(){gl_FragColor=vec4(texture2D(tD,vec2(.5)).r);}', {
-			tD: { value: t.depthTexture }
-		});
+		m.material = mk(
+			'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+			'uniform sampler2D tD;void main(){gl_FragColor=vec4(texture2D(tD,vec2(.5)).r);}',
+			{
+				tD: { value: t.depthTexture }
+			}
+		);
 		m.material.depthTest = false;
 		R.setRenderTarget(o);
 		R.render(sc, c);

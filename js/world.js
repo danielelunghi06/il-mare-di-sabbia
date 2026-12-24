@@ -187,7 +187,7 @@ function accumula() {
 	}
 	for (let k = 0; k < cover.length; k++) GA[k * 4] *= cover[k];
 }
-// carte per la scheda grafica: quote, luce del cielo, rumore, normali, orizzonti. Si rifanno anche se il contesto grafico si perde
+// carte per la scheda grafica: quote, luce del cielo, rumore, normali, orizzonti
 function bakeGround(renderer) {
 	const tx = (a, n, f, t, l) => {
 		const q = new THREE.DataTexture(a, n, n, f, t);
@@ -206,6 +206,7 @@ function bakeGround(renderer) {
 	bt.generateMipmaps = true;
 	U.uNoise.value = bt;
 	// normali e orizzonti in cinque direzioni: bastano per le ombre delle dune a ogni ora
+	world.bake = [];
 	const tri = (world.tri = new THREE.BufferGeometry());
 	tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
 	const pass = body => {
@@ -234,9 +235,13 @@ function bakeGround(renderer) {
 			);
 		m.frustumCulled = false;
 		s.add(m);
-		renderer.setRenderTarget(rt);
-		renderer.render(s, new THREE.Camera());
-		renderer.setRenderTarget(null);
+		const go = () => {
+			renderer.setRenderTarget(rt);
+			renderer.render(s, new THREE.Camera());
+			renderer.setRenderTarget(null);
+		};
+		go();
+		world.bake.push(go); // si ripetono se la scheda grafica si perde
 		return rt.texture;
 	};
 	U.uNM.value = pass(
@@ -427,7 +432,8 @@ function cullSand(cam, q) {
 		for (const m of sub) {
 			const s = m.userData.s,
 				d = Math.max(0, s.center.distanceTo(cam.position) - CS * 0.7);
-			if ((m.visible = see && !far && _fr.intersectsSphere(s))) m.geometry = world.geo[d < 34 * q ? 0 : d < 110 * q ? 1 : d < 250 * q ? 2 : 3];
+			if ((m.visible = see && !far && _fr.intersectsSphere(s)))
+				m.geometry = world.geo[d < 34 * q ? 0 : d < 110 * q ? 1 : d < 250 * q ? 2 : 3];
 		}
 	}
 }
@@ -968,7 +974,7 @@ function shadows(renderer, h, force) {
 }
 
 // ---------------------------------------------------------------- tracce sulla sabbia (mappa che scorre col ragazzo)
-const trail = { q: [], n: 0 };
+const trail = { q: [], n: 0, at: null };
 function buildTrail(renderer) {
 	const rt = new THREE.WebGLRenderTarget(TR, TR, {
 		depthBuffer: false,
@@ -1083,6 +1089,9 @@ function drawTrail(renderer, p) {
 	const ac = renderer.autoClear;
 	renderer.autoClear = false;
 	renderer.setRenderTarget(trail.rt);
+	// dopo un salto da un posto all'altro la carta parla ancora del posto vecchio: si cancella
+	if (!trail.at || Math.hypot(p.x - trail.at[0], p.z - trail.at[1]) > 6) renderer.clear();
+	trail.at = [p.x, p.z];
 	const ex = md(p.x + 32),
 		ez = md(p.z + 32);
 	trail.eb[0].position.set(ex, 32, 0);

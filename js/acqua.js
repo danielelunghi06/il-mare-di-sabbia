@@ -20,7 +20,13 @@ function buildWater() {
 			transparent: true,
 			depthWrite: false,
 			...KEEPA,
-			uniforms: (water.u = { ...U, tR: { value: null }, uTM: { value: new THREE.Matrix4() }, uRK: { value: 0 }, uWa: { value: 0 } }),
+			uniforms: (water.u = {
+				...U,
+				tR: { value: null },
+				uTM: { value: new THREE.Matrix4() },
+				uRK: { value: 0 },
+				uWa: { value: 0 }
+			}),
 			vertexShader:
 				'varying vec3 vW;varying vec4 vR;uniform mat4 uTM;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=uTM*w;gl_Position=projectionMatrix*viewMatrix*w;}',
 			fragmentShader:
@@ -89,7 +95,10 @@ function drawWater(R) {
 	c.matrixWorldInverse.copy(c.matrixWorld).invert();
 	c.projectionMatrix.copy(cam.projectionMatrix);
 	c.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
-	u.uTM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+	u.uTM.value
+		.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+		.multiply(c.projectionMatrix)
+		.multiply(c.matrixWorldInverse);
 	const d = world.dome.material.uniforms,
 		inv = _pm.copy(c.projectionMatrix).invert(),
 		save = [d.uIP.value.clone(), d.uCW.value.clone()];
@@ -110,7 +119,8 @@ function drawWater(R) {
 	P[14] = k * s;
 	const sc = world.scene,
 		vis = sc.children.map(o => o.visible);
-	for (const o of sc.children) o.visible = o.visible && !!(o === world.dome || o.userData.cave || o === hero.obj || o === hero.skin || o === hero.coat.mesh);
+	for (const o of sc.children)
+		o.visible = o.visible && !!(o === world.dome || o.userData.cave || o === hero.obj || o === hero.skin || o === hero.coat.mesh);
 	U.uCam.value.copy(c.position);
 	R.setRenderTarget(water.rt);
 	R.clear();

@@ -947,8 +947,7 @@ function buildGrit() {
 			side: THREE.DoubleSide,
 			...KEEPA,
 			uniforms: grit.u,
-			vertexShader:
-				`precision highp float;attribute vec3 aA;uniform vec3 uCam,uV;uniform float uT;varying vec3 vA;varying vec3 vW;varying float vS;void main(){vS=fract(aA.z*37.);vec3 B=vec3(30.,7.,30.),w=position+vec3(${WIND.map(v => v.toFixed(2)).join()})*uT*(.6+aA.z);vec3 q=mod(w-uCam+B*.5,B)-B*.5+uCam+vec3(0.,1.2,0.);vec3 d=uV*(.020+.012*aA.z);vec3 s=normalize(cross(uV+vec3(0.,.001,0.),uCam-q))*(.005+.010*aA.z);q+=d*(aA.x-.5)+s*aA.y;float L=length(uCam-q);vA=vec3(aA.x,aA.y,smoothstep(1.,3.,L)*(1.-smoothstep(9.,15.,L)));vW=q;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`,
+			vertexShader: `precision highp float;attribute vec3 aA;uniform vec3 uCam,uV;uniform float uT;varying vec3 vA;varying vec3 vW;varying float vS;void main(){vS=fract(aA.z*37.);vec3 B=vec3(30.,7.,30.),w=position+vec3(${WIND.map(v => v.toFixed(2)).join()})*uT*(.6+aA.z);vec3 q=mod(w-uCam+B*.5,B)-B*.5+uCam+vec3(0.,1.2,0.);vec3 d=uV*(.020+.012*aA.z);vec3 s=normalize(cross(uV+vec3(0.,.001,0.),uCam-q))*(.005+.010*aA.z);q+=d*(aA.x-.5)+s*aA.y;float L=length(uCam-q);vA=vec3(aA.x,aA.y,smoothstep(1.,3.,L)*(1.-smoothstep(9.,15.,L)));vW=q;gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`,
 			fragmentShader:
 				COMMON +
 				'varying vec3 vA;varying vec3 vW;varying float vS;uniform float uK;void main(){vec3 V=normalize(uCam-vW);float bk=pow(max(dot(-V,uSun),0.),3.);vec3 c=nal(mix(vec3(.30,.16,.08),vec3(.86,.62,.40),vS))*(uAmbA*.6+uSunC*(.35+.9*bk)+uAmbS*.08);float a=(1.-abs(vA.x*2.-1.))*(1.-vA.y*vA.y)*vA.z*uK;if(a<.01)discard;gl_FragColor=vec4(outc(c),a);}'
@@ -1102,7 +1101,12 @@ const boardL = { p: [0, 0, 0], c: [0.1, 1.1, 1.5], r: 6.5, on: 0 };
 function stepBoardLight(dt) {
 	const h = hero,
 		C = JETC[ride.lv || (ride.boost > 0.8 ? 2 : 0)];
-	boardL.on = damp(boardL.on, h.board && ride.wipe <= 0 ? 0.32 + 0.5 * U.uNight.value + 0.5 * air.dark + (ride.boost > 0 ? 0.6 : 0) : 0, 9, dt);
+	boardL.on = damp(
+		boardL.on,
+		h.board && ride.wipe <= 0 ? 0.32 + 0.5 * U.uNight.value + 0.5 * air.dark + (ride.boost > 0 ? 0.6 : 0) : 0,
+		9,
+		dt
+	);
 	boardL.p = [h.pos.x - Math.sin(h.dir || 0) * 0.7, h.pos.y + 0.45, h.pos.z - Math.cos(h.dir || 0) * 0.7];
 	for (let i = 0; i < 3; i++) boardL.c[i] = damp(boardL.c[i], C[i] * 1.5, 10, dt);
 }

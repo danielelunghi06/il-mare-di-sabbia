@@ -82,7 +82,20 @@ void main(){v=position.xy*.5+.5;float s=uGk;
 			uGk: { value: 0 }
 		});
 	post.fi = mk(FI, un(), FV); // senza aria
-	post.fa = mk('\n#define ARIA\n' + FI, { ...un(), tC: { value: null }, tH: { value: null }, tD: { value: null }, uNF: { value: new THREE.Vector2() }, uAR: { value: new THREE.Vector2() }, uSC: { value: new THREE.Vector3() }, uAK: { value: 1 } }, '#define ARIA\n' + FV);
+	post.fa = mk(
+		'\n#define ARIA\n' + FI,
+		{
+			...un(),
+			tC: { value: null },
+			tH: { value: null },
+			tD: { value: null },
+			uNF: { value: new THREE.Vector2() },
+			uAR: { value: new THREE.Vector2() },
+			uSC: { value: new THREE.Vector3() },
+			uAK: { value: 1 }
+		},
+		'#define ARIA\n' + FV
+	);
 	{
 		const g = R.getContext(),
 			t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false });
@@ -143,11 +156,15 @@ function finish(R, t, sp) {
 	u.sp.value = sp;
 	// dove sta il sole sullo schermo e quanto abbaglia
 	u.uAsp.value = cam.aspect;
-	_v.set(...clock.sunD).multiplyScalar(1000).add(cam.position).project(cam);
+	_v.set(...clock.sunD)
+		.multiplyScalar(1000)
+		.add(cam.position)
+		.project(cam);
 	const S = clock.sunD,
 		f = cam.matrixWorld.elements,
 		front = -(S[0] * f[8] + S[1] * f[9] + S[2] * f[10]) > 0.2;
-	u.uGk.value = front && clock.el > -2 && aria ? sst(-2, 3, clock.el) * (1 - sst(1, 1.35, Math.max(Math.abs(_v.x), Math.abs(_v.y)))) : 0;
+	u.uGk.value =
+		front && clock.el > -2 && aria ? sst(-2, 3, clock.el) * (1 - sst(1, 1.35, Math.max(Math.abs(_v.x), Math.abs(_v.y)))) : 0;
 	u.uGp.value.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5);
 	u.uGl.value.set(1, lerp(0.62, 0.9, sst(4, 34, clock.el)), lerp(0.3, 0.72, sst(4, 34, clock.el)));
 	if (aria) {
@@ -158,7 +175,9 @@ function finish(R, t, sp) {
 		u.uAR.value.set(air.rt[1].width, air.rt[1].height);
 		// colore della luce nella polvere: la tinta del sole, senza la sua forza quando e basso
 		const c = U.uSunC.value;
-		u.uSC.value.copy(c).multiplyScalar(Math.min(1.15, 0.72 / (Math.max(c.x, c.y, c.z) * 0.62 + 0.01)) * (U.uNight.value > 0 ? 0.7 : 1));
+		u.uSC.value
+			.copy(c)
+			.multiplyScalar(Math.min(1.15, 0.72 / (Math.max(c.x, c.y, c.z) * 0.62 + 0.01)) * (U.uNight.value > 0 ? 0.7 : 1));
 		u.uAK.value = air.f;
 	}
 	go(fi, post.main, s, null);
@@ -205,7 +224,13 @@ function stepLights(dt, yaw) {
 	// riempimento: poco sotto il sole, di piu in ombra, al chiuso e di notte
 	const nk = U.uNight.value,
 		f = lerp(0.42, 1.05, Math.max(air.dark, nk, sst(4, -6, clock.el)));
-	fillC.set(lerp(lerp(0.8, 0.5, nk), 0.95, air.dark), lerp(lerp(0.82, 0.56, nk), 0.86, air.dark), lerp(lerp(0.95, 0.74, nk), 0.8, air.dark)).multiplyScalar(f);
+	fillC
+		.set(
+			lerp(lerp(0.8, 0.5, nk), 0.95, air.dark),
+			lerp(lerp(0.82, 0.56, nk), 0.86, air.dark),
+			lerp(lerp(0.95, 0.74, nk), 0.8, air.dark)
+		)
+		.multiplyScalar(f);
 	U.uFill.value.lerp(fillC, 1 - Math.exp(-3 * dt));
 	const fx = Math.sin(yaw),
 		fz = Math.cos(yaw);

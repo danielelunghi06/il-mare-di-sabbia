@@ -105,14 +105,14 @@ body.tc #pad{display:block}body.pc #keys{display:flex}
 .how dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:3px 22px;font-size:15px}
 .how div{display:flex;justify-content:space-between;gap:12px}
 .how dt{font-weight:500}.how dd{margin:0;font-weight:700;text-align:right}
-#card,#end,#menu{align-items:center;justify-items:center;background:rgba(11,13,20,.42)}
-#card .pan,#end .pan,#menu .pan{width:min(620px,100%);padding:22px 24px 24px}
+#card,#end,#menu,#perso{align-items:center;justify-items:center;background:rgba(11,13,20,.42)}
+#card .pan,#end .pan,#menu .pan,#perso .pan{width:min(620px,100%);padding:22px 24px 24px}
 #card .in{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:8px 24px;align-items:center}
 #card canvas{width:100%;aspect-ratio:1;background:#fbf6ea;border:3px solid var(--ink)}
-#card h2,#end h2,#menu h2{margin:0;font-size:32px;line-height:1.05}
-#card p,#end p{margin:8px 0 0;font-size:17px}
+#card h2,#end h2,#menu h2,#perso h2{margin:0;font-size:32px;line-height:1.05}
+#card p,#end p,#perso p{margin:8px 0 0;font-size:17px}
 #card .use{background:var(--pet);color:#fff;padding:10px 13px;margin-top:14px;font-weight:600}
-#card .btn,#end .row,#menu .row{margin-top:18px}
+#card .btn,#perso .btn,#end .row,#menu .row{margin-top:18px}
 @media (max-width:480px){#card .in{grid-template-columns:minmax(0,1fr)}#card canvas{width:150px}.how dl{grid-template-columns:minmax(0,1fr)}}
 @media (max-height:460px){.scr{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}.scr .btn{min-height:44px;padding:0 16px;font-size:16px}.row{gap:10px}#title p{margin:6px 0 10px}.how{margin-top:12px;padding:8px 14px}.how dl{font-size:14px;gap:0 22px}#title h1{font-size:44px}#card .pan,#end .pan,#menu .pan{padding:12px 18px 14px}#card h2,#end h2,#menu h2{font-size:24px}#cnt2{margin-top:8px!important}#card .btn,#end .row,#menu .row{margin-top:12px}}
 #fade{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 1s}
@@ -155,8 +155,20 @@ body.tc #pad{display:block}body.pc #keys{display:flex}
 </section>
 <div id="fade"></div>
 
+<section id="perso" class="scr" hidden><div class="pan" role="alert"><h2>La grafica si è fermata</h2><p>La partita è salvata. Riparti da qui.</p><button class="btn" onclick="location.reload()">Riparti</button></div></section>
+
+<script>
+// se un file non arriva o l'avvio si interrompe, si dice che cosa e successo e si offre di riprovare
+function guasto(t) {
+  const s = document.getElementById('sub');
+  if (s.dataset.guasto) return;
+  s.dataset.guasto = 1; s.textContent = t; document.getElementById('load').hidden = true;
+  const b = document.createElement('button');
+  b.className = 'btn'; b.textContent = 'Riprova'; b.onclick = () => location.reload(); s.after(b);
+}
+addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') guasto('Non riesco a caricare il gioco. Controlla la connessione e riprova.'); }, true);
+</script>
 <script src="lib/three.min.js"></script>
-<script>if (typeof THREE === 'undefined') { document.getElementById('sub').textContent = 'Non riesco a caricare la libreria 3D. Controlla la connessione e ricarica la pagina.'; document.getElementById('load').hidden = true; }</script>
 <script src="js/base.js?v=6"></script>
 <script src="js/disegno.js?v=6"></script>
 <script src="js/world.js?v=6"></script>

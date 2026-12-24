@@ -48,21 +48,24 @@ class Beast {
 			line: 0.01,
 			glow: { morsa: ARA, dardo: MAG, onda: CYA, molla: GIA, ali: CYA, occhio: [1, 0.12, 0.08] }[d.imp] || VIO
 		});
-		this.meshes = [];
 		this.wander = Math.random() * 9;
 	}
 	nat(g, p, mat) {
 		const m = new THREE.Mesh(g, mat);
 		m.frustumCulled = false;
+		m.onBeforeRender = () => {
+			// il materiale e lo stesso per tutti: colpo e dissolvenza si scrivono un attimo prima di disegnare
+			mat.uniforms.uHit.value = this.hit;
+			mat.uniforms.uFade.value = this.fade ?? 1;
+			mat.uniformsNeedUpdate = true;
+		};
 		p.add(m);
-		this.meshes.push(m);
 		return m;
 	}
 	tec(g, p) {
 		const m = new THREE.Mesh(g, this.tech);
 		m.frustumCulled = false;
 		p.add(m);
-		this.meshes.push(m);
 		return m;
 	}
 	node(p, x = 0, y = 0, z = 0) {
@@ -132,15 +135,6 @@ class Beast {
 		const u = this.tech.uniforms;
 		u.uGlow.value = this.glow * (0.75 + 0.25 * Math.sin(this.t * 40));
 		u.uHit.value = this.hit > 0.55 ? 1 : 0;
-		for (const m of this.meshes)
-			if (m.material !== this.tech)
-				m.onBeforeRender === THREE.Object3D.prototype.onBeforeRender &&
-					(m.onBeforeRender = () => {
-						const v = m.material.uniforms;
-						v.uHit.value = this.hit;
-						v.uFade.value = this.fade ?? 1;
-						m.material.uniformsNeedUpdate = true;
-					});
 	}
 	damageAt(x, z, r, n, o) {
 		if (Math.hypot(hero.pos.x - x, hero.pos.z - z) < r + 0.3 && Math.abs(hero.pos.y - this.pos.y) < (o && o.low ? 0.55 : 2.4))
@@ -349,10 +343,8 @@ class Scorpion extends Beast {
 				[0.07, 0.075, 0.05, 0.012],
 				{ n: 7, m: 10, col: bark(LT, 0.8) }
 			);
-		this.hairs(b, [[-1.2, 0.8, 0.45, 0.25]], 60);
 		return b.geometry();
 	}
-	hairs() {}
 	bristle(b, P, r, n, sd) {
 		const R = rng(sd);
 		for (let i = 0; i < n; i++) {
@@ -1974,9 +1966,9 @@ class Eagle extends Beast {
 }
 
 function buildBeasts(done) {
-	CHITIN = natMat({ bump: 95 });
-	SNAKE = natMat({ kind: 1, bump: 30 });
-	PLUME = natMat({ bump: 110 });
+	CHITIN ??= natMat({ bump: 95 });
+	SNAKE ??= natMat({ kind: 1, bump: 30 });
+	PLUME ??= natMat({ bump: 110 });
 	DENS.forEach((d, i) => {
 		if (done.includes(d.imp)) return;
 		beasts.push(new { scorpione: Scorpion, serpente: Snake, aquila: Eagle }[d.k](d, i));

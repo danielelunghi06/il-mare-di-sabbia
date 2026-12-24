@@ -11,16 +11,18 @@ const SFX = (() => {
 		engF,
 		pad,
 		padG,
-		mute = false;
+		mute = false,
+		zitto = false;
 	const later = {};
 	const init = () => {
-		if (c) {
-			c.resume();
-			return;
-		}
+		if (c) return void c.resume().catch(() => {});
 		const A = window.AudioContext || window.webkitAudioContext;
 		if (!A) return;
-		c = new A();
+		try {
+			c = new A();
+		} catch (e) {
+			return; // niente audio: il gioco va avanti in silenzio
+		}
 		out = c.createGain();
 		out.gain.value = mute ? 0 : 0.8;
 		const lim = c.createDynamicsCompressor();
@@ -136,7 +138,11 @@ const SFX = (() => {
 			return mute;
 		},
 		quiet(q) {
-			if (c) q ? c.suspend() : c.resume();
+			zitto = q;
+			if (c) (q ? c.suspend() : c.resume()).catch(() => {});
+		},
+		wake() {
+			if (c && !zitto && c.state !== 'running') c.resume().catch(() => {});
 		},
 		amb(t, sp, board, air, fight, drift = 0, boost = false) {
 			if (!c) return;

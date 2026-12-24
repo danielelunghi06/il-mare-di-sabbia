@@ -42,7 +42,9 @@ function smussa(P, N, A, I, top) {
 					nb = [n[j * 4], n[j * 4 + 1], n[j * 4 + 2]],
 					c = [(p[u] + p[v]) / 2, (p[u + 1] + p[v + 1]) / 2, (p[u + 2] + p[v + 2]) / 2],
 					q = nrm(add(na, nb)),
-					f = clamp(((dot(e, nb) - dot(e, na)) / 4) * -0.75, -0.28 * L, 0.28 * L) + 0.13 * L * pn(c[0] * 0.9 + c[1] * 0.7, c[2] * 0.9 - c[1] * 0.5);
+					f =
+						clamp(((dot(e, nb) - dot(e, na)) / 4) * -0.75, -0.28 * L, 0.28 * L) +
+						0.13 * L * pn(c[0] * 0.9 + c[1] * 0.7, c[2] * 0.9 - c[1] * 0.5);
 				m = p.length / 3;
 				p.push(c[0] + q[0] * f, c[1] + q[1] * f, c[2] + q[2] * f);
 				n.push(q[0], q[1], q[2], 0);
@@ -239,6 +241,36 @@ function rockDown(x, y, z, best) {
 		}
 	}
 	return best;
+}
+function rockIn(x, y, z) {
+	// dentro la roccia piena? sopra la testa le facce che guardano in su devono essere piu di quelle che guardano in giu
+	for (const r of rockI) {
+		if (!near(r, x, z, 0)) continue;
+		const t = r.t,
+			T = t.T,
+			p = toL(r, x, y, z),
+			i = ((p[0] - t.lo[0]) / t.cs) | 0,
+			j = ((p[2] - t.lo[2]) / t.cs) | 0;
+		if (i < 0 || j < 0 || i >= t.nx || j >= t.nz || p[0] < t.lo[0] || p[2] < t.lo[2]) continue;
+		let s = 0;
+		for (let c = j * t.nx + i, k = t.st[c]; k < t.st[c + 1]; k++) {
+			const o = t.L[k] * 9,
+				ax = T[o],
+				az = T[o + 2],
+				e1x = T[o + 3] - ax,
+				e1z = T[o + 5] - az,
+				e2x = T[o + 6] - ax,
+				e2z = T[o + 8] - az,
+				d = e1x * e2z - e2x * e1z;
+			if (Math.abs(d) < 1e-9) continue;
+			const u = ((p[0] - ax) * e2z - e2x * (p[2] - az)) / d,
+				v = (e1x * (p[2] - az) - (p[0] - ax) * e1z) / d;
+			if (u >= 0 && v >= 0 && u + v < 1 && T[o + 1] + u * (T[o + 4] - T[o + 1]) + v * (T[o + 7] - T[o + 1]) > p[1])
+				s += d < 0 ? 1 : -1;
+		}
+		if (s > 0) return true;
+	}
+	return false;
 }
 function closest(p, T, o) {
 	// punto del triangolo piu vicino

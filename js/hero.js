@@ -100,10 +100,16 @@ function head(b, H, w) {
 				z = p[2];
 			// pelle: labbra, naso e zigomi piu rossi, barba rasata sulla mandibola, orbite scure
 			let c = mul(PELLE, 1 + 0.1 * pn(p[0] * 60, y * 60 + z * 40));
-			const lip = sst(0.0068, 0.0035, Math.abs(y + 0.0645 + 0.006 * sst(0.012, 0.022, x) * 0)) * sst(0.0225, 0.017, x) * sst(0.078, 0.084, z);
+			const lip =
+				sst(0.0068, 0.0035, Math.abs(y + 0.0645 + 0.006 * sst(0.012, 0.022, x) * 0)) *
+				sst(0.0225, 0.017, x) *
+				sst(0.078, 0.084, z);
 			c = mix3(c, [0.36, 0.135, 0.095], lip * 0.85);
 			c = mix3(c, [0.09, 0.035, 0.028], sst(0.0016, 0.0006, Math.abs(y + 0.0642)) * sst(0.022, 0.018, x) * sst(0.08, 0.086, z));
-			const red = Math.max(sst(0.016, 0.004, Math.hypot(x, y + 0.028, z - 0.112)), 0.6 * sst(0.03, 0.01, Math.hypot(x - 0.045, y + 0.016, z - 0.064)));
+			const red = Math.max(
+				sst(0.016, 0.004, Math.hypot(x, y + 0.028, z - 0.112)),
+				0.6 * sst(0.03, 0.01, Math.hypot(x - 0.045, y + 0.016, z - 0.064))
+			);
 			c = mix3(c, [0.45, 0.19, 0.12], red * 0.45);
 			const barba = sst(-0.045, -0.072, y) * sst(0.004, 0.03, z) * (1 - lip) * (0.75 + 0.25 * pn(p[0] * 400, y * 400 + z * 300));
 			c = mix3(c, [0.2, 0.125, 0.09], barba * 0.42);

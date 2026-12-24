@@ -256,16 +256,42 @@ class Bld {
 							);
 						else if (q < 0.72) {
 							// vetro rotto: resti irregolari in basso e uno che pende dall'alto
-							this.r(), this.r();
+							(this.r(), this.r());
 							const f = this.r2,
 								P = (x, y) => add(O, add(mul(d, x), [0, y, 0])),
 								w = v - u,
 								H1 = hd - sill,
 								G = [0.12, 0.24, 0.3],
 								c = lerp(0.3, 0.7, f());
-							T.fan([P(u, sill), P(u + w * c, sill), P(u + w * c * 0.92, sill + H1 * (0.1 + 0.2 * f())), P(u + w * c * 0.45, sill + H1 * (0.2 + 0.35 * f())), P(u, sill + H1 * (0.35 + 0.5 * f()))], G);
-							T.fan([P(u + w * c, sill), P(v, sill), P(v, sill + H1 * (0.2 + 0.45 * f())), P(u + w * lerp(c, 1, 0.45), sill + H1 * (0.08 + 0.2 * f()))], G);
-							if (f() < 0.6) T.fan([P(v, hd), P(v, hd - H1 * (0.2 + 0.3 * f())), P(v - w * (0.15 + 0.15 * f()), hd - H1 * 0.12), P(v - w * (0.35 + 0.4 * f()), hd)], G);
+							T.fan(
+								[
+									P(u, sill),
+									P(u + w * c, sill),
+									P(u + w * c * 0.92, sill + H1 * (0.1 + 0.2 * f())),
+									P(u + w * c * 0.45, sill + H1 * (0.2 + 0.35 * f())),
+									P(u, sill + H1 * (0.35 + 0.5 * f()))
+								],
+								G
+							);
+							T.fan(
+								[
+									P(u + w * c, sill),
+									P(v, sill),
+									P(v, sill + H1 * (0.2 + 0.45 * f())),
+									P(u + w * lerp(c, 1, 0.45), sill + H1 * (0.08 + 0.2 * f()))
+								],
+								G
+							);
+							if (f() < 0.6)
+								T.fan(
+									[
+										P(v, hd),
+										P(v, hd - H1 * (0.2 + 0.3 * f())),
+										P(v - w * (0.15 + 0.15 * f()), hd - H1 * 0.12),
+										P(v - w * (0.35 + 0.4 * f()), hd)
+									],
+									G
+								);
 						}
 					}
 				}
@@ -572,15 +598,24 @@ class Bld {
 			O = mad([x, y, z], n, 0.34 * k);
 		T.slab(rect(-0.62 * k, 0, 0.62 * k, 0.9 * k), O, t, up, n, 0.6 * k, this.r2() < 0.5 ? BONE : STEEL, NOEM, 0.04);
 		T.tube(mad(add(O, [0, 0.45 * k, 0]), n, 0.29 * k), mad(add(O, [0, 0.45 * k, 0]), n, 0.35 * k), 0.34 * k, 0.32 * k, 8, DARK);
-		for (const s of [-1, 1]) T.beam(mad(mad(O, t, s * 0.45 * k), n, -0.4 * k), mad(mad(O, t, s * 0.45 * k), n, 0.3 * k), 0.08, 0.1, STEEL);
-		if (this.r2() < 0.6) T.beam(mad(mad(O, t, 0.4 * k), n, -0.28 * k), mad(mad(add(O, [0, -1.6 - 2.4 * this.r2(), 0]), t, 0.4 * k), n, -0.28 * k), 0.07, 0.07, BRICK);
+		for (const s of [-1, 1])
+			T.beam(mad(mad(O, t, s * 0.45 * k), n, -0.4 * k), mad(mad(O, t, s * 0.45 * k), n, 0.3 * k), 0.08, 0.1, STEEL);
+		if (this.r2() < 0.6)
+			T.beam(
+				mad(mad(O, t, 0.4 * k), n, -0.28 * k),
+				mad(mad(add(O, [0, -1.6 - 2.4 * this.r2(), 0]), t, 0.4 * k), n, -0.28 * k),
+				0.07,
+				0.07,
+				BRICK
+			);
 	}
 	tubo(P, r, col) {
 		// condotta con i collari
 		for (let i = 0; i < P.length - 1; i++) {
 			this.E.tube(P[i], P[i + 1], r, r, 6, col);
 			const L = len(sub(P[i + 1], P[i]));
-			for (let u = 0; u < L; u += 5) this.E.tube(mix3(P[i], P[i + 1], u / L), mix3(P[i], P[i + 1], Math.min(1, (u + 0.24) / L)), r * 1.3, r * 1.3, 6, DARK);
+			for (let u = 0; u < L; u += 5)
+				this.E.tube(mix3(P[i], P[i + 1], u / L), mix3(P[i], P[i + 1], Math.min(1, (u + 0.24) / L)), r * 1.3, r * 1.3, 6, DARK);
 		}
 	}
 	finish() {
@@ -622,7 +657,11 @@ class Bld {
 					while (q < 12 && this.inside(i * 2 + c * q, j * 2 + d * q)) q++;
 					s += 1 - q / 12;
 				}
-				return (G[k] = Math.max(sst(0.05, 0.62, s / 12), this.open > 0.45 ? 0.62 : 0, this.well ? 1 - sst(this.well, this.well + 7, Math.hypot(x, z)) : 0));
+				return (G[k] = Math.max(
+					sst(0.05, 0.62, s / 12),
+					this.open > 0.45 ? 0.62 : 0,
+					this.well ? 1 - sst(this.well, this.well + 7, Math.hypot(x, z)) : 0
+				));
 			};
 		this.ext = add_(this.E.geometry(), em_);
 		this.int = add_(this.I.geometry(lit), im);
@@ -1915,7 +1954,14 @@ const DECORI = {
 		for (const s of [-1, 1]) b.E.beam([4.6, 33.2, s * 3.6], [4.6, 38, s * 3.6], 0.24, 0.24, STEEL);
 		b.insegna(0, 3.6, 5.75, [0, 0, 1], 6, 1.5, ARA);
 		for (let i = 0; i < 9; i++) b.unita(-5.6, 5 + i * 3.1, -3.4 + 6.4 * b.r2(), [-1, 0, 0], 0.8);
-		b.tubo([[-5.8, 0, -5], [-5.8, 32, -5]], 0.2, BRICK);
+		b.tubo(
+			[
+				[-5.8, 0, -5],
+				[-5.8, 32, -5]
+			],
+			0.2,
+			BRICK
+		);
 	},
 	gradoni(b) {
 		b.insegna(0, 5.35, 36.5, [0, 0, 1], 15, 1.7, b.neon);
@@ -1933,9 +1979,30 @@ const DECORI = {
 				i % 2 ? b.unita(s * f, y + 3.9, v, [s, 0, 0], 1.1) : b.unita(v, y + 3.9, s * f, [0, 0, s], 1.1);
 			}
 		}
-		b.tubo([[36.5, 6.6, -30], [36.5, 6.6, 30]], 0.26, OCRA);
-		b.tubo([[-29, 13.6, -28.9], [22, 13.6, -28.9]], 0.24, BRICK);
-		b.tubo([[-28.9, 0.4, 28.9], [-28.9, 14, 28.9]], 0.3, BONE);
+		b.tubo(
+			[
+				[36.5, 6.6, -30],
+				[36.5, 6.6, 30]
+			],
+			0.26,
+			OCRA
+		);
+		b.tubo(
+			[
+				[-29, 13.6, -28.9],
+				[22, 13.6, -28.9]
+			],
+			0.24,
+			BRICK
+		);
+		b.tubo(
+			[
+				[-28.9, 0.4, 28.9],
+				[-28.9, 14, 28.9]
+			],
+			0.3,
+			BONE
+		);
 	},
 	cupola(b) {
 		for (let g = 0; g < 4; g++) {
@@ -1949,9 +2016,30 @@ const DECORI = {
 			const s = b.r2() < 0.5 ? -1 : 1;
 			b.unita(-21 + 42 * b.r2(), 9 + 140 * b.r2(), s * 7.1, [0, 0, s], 0.9 + 0.7 * b.r2());
 		}
-		b.tubo([[-22.2, 0, 7.5], [-22.2, 150, 7.5]], 0.34, BRICK);
-		b.tubo([[-21.2, 0, 7.5], [-21.2, 96, 7.5]], 0.24, OCRA);
-		b.tubo([[22.2, 0, -7.5], [22.2, 128, -7.5]], 0.34, TEAL);
+		b.tubo(
+			[
+				[-22.2, 0, 7.5],
+				[-22.2, 150, 7.5]
+			],
+			0.34,
+			BRICK
+		);
+		b.tubo(
+			[
+				[-21.2, 0, 7.5],
+				[-21.2, 96, 7.5]
+			],
+			0.24,
+			OCRA
+		);
+		b.tubo(
+			[
+				[22.2, 0, -7.5],
+				[22.2, 128, -7.5]
+			],
+			0.34,
+			TEAL
+		);
 		b.insegna(-8, 44, 7.4, [0, 0, 1], 16, 5, b.neon2);
 		b.insegna(9, 116, -7.4, [0, 0, -1], 18, 6, b.neon);
 		b.insegna(-2.5, 4.9, 7.4, [0, 0, 1], 6, 1.3, b.neon);
@@ -1967,15 +2055,37 @@ const DECORI = {
 		for (const s of [-1, 1]) b.insegna(s * 46.6, 17.6, 0, [s, 0, 0], 15, 3, s > 0 ? b.neon : MAG);
 	},
 	caduto(b) {
-		b.tubo([[-60, 6, 13.7], [30, 6, 13.7]], 0.42, BRICK);
-		b.tubo([[-20, 4.6, 13.6], [62, 4.6, 13.6]], 0.3, OCRA);
+		b.tubo(
+			[
+				[-60, 6, 13.7],
+				[30, 6, 13.7]
+			],
+			0.42,
+			BRICK
+		);
+		b.tubo(
+			[
+				[-20, 4.6, 13.6],
+				[62, 4.6, 13.6]
+			],
+			0.3,
+			OCRA
+		);
 	},
 	chiocciola(b) {
 		for (let i = 0; i < 16; i++) {
 			const a = i * 0.393 + 0.2;
 			b.unita(Math.cos(a) * 28.6, 6 + ((i * 7) % 5) * 7, Math.sin(a) * 28.6, [Math.cos(a), 0, Math.sin(a)], 1.2);
 		}
-		for (const a of [0.7, 2.4, 4.3]) b.tubo([[Math.cos(a) * 29.2, 0, Math.sin(a) * 29.2], [Math.cos(a) * 29.2, 40, Math.sin(a) * 29.2]], 0.34, a > 2 ? OCRA : BRICK);
+		for (const a of [0.7, 2.4, 4.3])
+			b.tubo(
+				[
+					[Math.cos(a) * 29.2, 0, Math.sin(a) * 29.2],
+					[Math.cos(a) * 29.2, 40, Math.sin(a) * 29.2]
+				],
+				0.34,
+				a > 2 ? OCRA : BRICK
+			);
 		const n = [Math.cos(0.22), 0, Math.sin(0.22)];
 		b.insegna(n[0] * 28.4, 6, n[2] * 28.4, n, 7, 1.6, b.neon2);
 	}
@@ -2134,6 +2244,20 @@ function bldCeil(x, y0, y1, z) {
 		}
 	}
 	return false;
+}
+function bldLow(x, y, z, h) {
+	// un piano troppo basso per starci sotto in piedi: restituisce la direzione in cui la testa si libera
+	for (const b of blds) {
+		if (farB(b, x, z, 2)) continue;
+		const p = b.L(x, y + 0.2, z);
+		for (const s of b.pl) {
+			const t = planeAt(b, p, s.a, s.b, s.c - 0.4, s.P);
+			if (t === null || t <= 0 || t >= h - 0.2) continue;
+			const l = Math.hypot(s.a, s.b);
+			return l < 0.03 ? [0, 0, 0] : nrm([b.R[0][0] * s.a + b.R[2][0] * s.b, 0, b.R[0][2] * s.a + b.R[2][2] * s.b]);
+		}
+	}
+	return null;
 }
 function bldPush(p, h, R, hit) {
 	// p = piedi [x, y, z], alto h, raggio R

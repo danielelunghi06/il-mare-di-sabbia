@@ -104,9 +104,18 @@ const game = {
 	hints: {},
 	won: false,
 	q: 1,
-	charge: 0
+	charge: 0,
+	poi: [], // cose che succedono tra poco, vedi poi()
+	lost: false // la scheda grafica non risponde
 };
 const has = k => game.done.includes(k);
+// Tra s secondi di gioco: si ferma in pausa e sparisce quando si ricomincia. Con libero aspetta anche che non ci sia altro in primo piano.
+const poi = (s, f, libero) => game.poi.push({ s, f, libero });
+function stepPoi(dt) {
+	for (const q of game.poi) q.s -= dt;
+	const i = game.poi.findIndex(q => q.s <= 0 && (!q.libero || (game.on && !game.cine)));
+	if (i >= 0) game.poi.splice(i, 1)[0].f();
+}
 const inp = {
 	mx: 0,
 	my: 0,
@@ -121,6 +130,7 @@ const inp = {
 	dodgeH: false,
 	dodgeT: -9,
 	studyH: false,
+	mouse: null, // tasto premuto senza puntatore bloccato: dove, quanto si e mosso
 	touch: matchMedia('(pointer:coarse)').matches
 };
 const camS = { yaw: Math.PI, pitch: 0.16, d: 5.4, pos: new THREE.Vector3(), tgt: new THREE.Vector3(), fov: 58, init: false };
@@ -128,27 +138,37 @@ let R, cam;
 
 // ---------------------------------------------------------------- salvataggio nel browser di chi gioca
 const KEY = 'mare-di-sabbia-2';
-const saveObj = () => ({
-	done: game.done,
-	play: Math.round(game.play),
-	won: game.won,
-	x: hero.pos.x,
-	z: hero.pos.z,
-	it: items.filter(i => i.got).map(i => i.key),
-	t: Math.round(clock.t)
-});
 const save = () => {
+	const p = hero.pos;
+	remember(
+		KEY,
+		JSON.stringify({
+			done: game.done,
+			play: Math.round(game.play),
+			won: game.won,
+			x: p.x,
+			y: p.y,
+			z: p.z,
+			it: items.filter(i => i.got).map(i => i.key),
+			t: Math.round(clock.t)
+		})
+	);
+};
+// Un salvataggio puo essere vecchio, rovinato o scritto a mano: si tiene solo quello che ha senso.
+function loadSave() {
+	const s = { done: [], it: [], play: 0, won: false, t: null, p: null };
 	try {
-		localStorage.setItem(KEY, JSON.stringify(saveObj()));
+		const q = JSON.parse(localStorage.getItem(KEY)) || {},
+			num = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+		if (Array.isArray(q.done)) s.done = DENS.map(d => d.imp).filter(k => q.done.includes(k));
+		if (Array.isArray(q.it)) s.it = q.it;
+		if (num(q.play, 0, 1e9)) s.play = q.play;
+		s.won = q.won === true;
+		if (num(q.t, 0, clock.day + clock.night)) s.t = q.t;
+		if (num(q.x, -EDGE, EDGE) && num(q.z, -EDGE, EDGE)) s.p = [q.x, num(q.y, -100, 500) ? q.y : null, q.z];
 	} catch (e) {}
-};
-const loadSave = () => {
-	try {
-		return JSON.parse(localStorage.getItem(KEY));
-	} catch (e) {
-		return null;
-	}
-};
+	return s;
+}
 const remember = (k, v) => {
 	try {
 		localStorage.setItem(k, v);
@@ -298,20 +318,19 @@ game.onDefeat = b => {
 	game.shake(0.4);
 	flash('lines', 1, 420);
 	b.fallT = 0;
-	setTimeout(
-		() =>
-			hintOnce(
-				'study',
-				'Avvicinati e tieni premuto E per studiare il suo innesto.',
-				'Avvicinati e tieni premuto Studia per capire il suo innesto.',
-				6
-			),
-		900
+	poi(0.9, () =>
+		hintOnce(
+			'study',
+			'Avvicinati e tieni premuto E per studiare il suo innesto.',
+			'Avvicinati e tieni premuto Studia per capire il suo innesto.',
+			6
+		)
 	);
 };
 
 // dardi e onde: li usano loro, poi li usi tu
-let dartG, waveMat;
+let dartG, dartM, waveMat;
+const wavePool = [];
 function dartGeo() {
 	const t = new Tech();
 	t.slab(
@@ -349,7 +368,7 @@ function dartGeo() {
 	return t.geometry();
 }
 game.dart = (p, target, own) => {
-	const m = new THREE.Mesh(dartG, toonMat({ line: 0.008 }));
+	const m = new THREE.Mesh(dartG, dartM);
 	m.position.set(...p);
 	const g = target ? target.core() : [hero.pos.x + hero.vel.x * 0.25, hero.pos.y + 0.95, hero.pos.z + hero.vel.z * 0.25],
 		d = nrm(sub(g, p));
@@ -357,25 +376,32 @@ game.dart = (p, target, own) => {
 	game.darts.push({ m, d, own, target, sp: own ? 17 : 36, l: 1.8 });
 	SFX.dart();
 };
-game.wave = (x, z, own, max) => {
+function waveMesh() {
 	const n = 72,
 		g = new THREE.BufferGeometry(),
-		a = new Float32Array(n * 2 * 3 + 6),
 		u = new Float32Array(n * 2 + 2),
 		ix = [];
 	for (let i = 0; i <= n; i++) {
-		u[i * 2] = 0;
 		u[i * 2 + 1] = 1;
 		if (i < n) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2);
 	}
-	g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+	g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3 + 6), 3));
 	g.setAttribute('aV', new THREE.BufferAttribute(u, 1));
 	g.setIndex(ix);
 	const m = new THREE.Mesh(g, waveMat.clone());
 	m.frustumCulled = false;
 	m.renderOrder = 62;
 	world.scene.add(m);
-	game.waves.push({ m, x, z, own, max, r: 0.4, hit: new Set(), y: groundAt(x, z) });
+	return m;
+}
+game.wave = (x, z, own, max) => {
+	const m = wavePool.pop() || waveMesh();
+	m.visible = true;
+	game.waves.push({ m, x, z, own, max, r: 0.4, hit: new Set() });
+};
+const waveOff = w => {
+	w.m.visible = false;
+	wavePool.push(w.m);
 };
 function stepShots(dt) {
 	for (const w of game.waves) {
@@ -415,8 +441,7 @@ function stepShots(dt) {
 	}
 	game.waves = game.waves.filter(w => {
 		if (w.r < w.max) return true;
-		world.scene.remove(w.m);
-		w.m.geometry.dispose();
+		waveOff(w);
 		return false;
 	});
 	for (const d of game.darts) {
@@ -468,6 +493,49 @@ function surfAt(x, y, z, up = 0.65) {
 	if (!b.n) b.n = groundN(x, z, 0.7);
 	return b;
 }
+function lowEdge(h, p, hit) {
+	// sotto la parte bassa di una rampa non si passa: ci si scorre accanto
+	const H = h.board ? 1.35 : 1.6,
+		n = bldLow(...p, H);
+	if (!n || bldLow(h.pos.x, h.pos.y, h.pos.z, H)) return;
+	const dx = p[0] - h.pos.x,
+		dz = p[2] - h.pos.z,
+		v = dx * n[0] + dz * n[2];
+	p[0] = h.pos.x + dx - n[0] * v;
+	p[2] = h.pos.z + dz - n[2] * v;
+	if (v >= 0 || bldLow(...p, H)) {
+		p[0] = h.pos.x;
+		p[2] = h.pos.z;
+	}
+	hit.push(v < 0 ? n : nrm([-dx, 0, -dz]));
+}
+const freeAt = (x, y, z) => {
+	// ci si sta in piedi e ci si muove?
+	if (rockIn(x, y + 0.9, z) || bldLow(x, y, z, 1.7)) return false;
+	const p = [x, y, z];
+	for (const k of [0.62, 1.35]) {
+		const q = [p[0], y + k, p[2]];
+		rockPush(q, 0.4);
+		p[0] = q[0];
+		p[2] = q[2];
+	}
+	bldPush(p, 1.7, 0.36);
+	return Math.hypot(p[0] - x, p[2] - z) < 0.05;
+};
+function libera(p) {
+	// porta p nel punto libero piu vicino: serve a chi riprende una partita salvata in un posto scomodo
+	for (let i = 0; i < 260; i++) {
+		const a = i * 2.39996,
+			d = 1.1 * Math.sqrt(i),
+			x = clamp(p.x + Math.cos(a) * d, -EDGE + 14, EDGE - 14),
+			z = clamp(p.z + Math.sin(a) * d, -EDGE + 14, EDGE - 14);
+		for (const y0 of p.y > groundAt(x, z) + 1.5 ? [p.y, groundAt(x, z)] : [groundAt(x, z)]) {
+			const y = surfAt(x, y0, z, 0.8).y;
+			if (Math.abs(y - y0) < 1.2 && freeAt(x, y, z)) return p.set(x, y, z);
+		}
+	}
+	return p.set(START[0], groundAt(...START), START[1]);
+}
 function slide(h, dt) {
 	// avanza a piccoli passi e scivola lungo roccia e muri
 	const dx = h.vel.x * dt,
@@ -483,6 +551,7 @@ function slide(h, dt) {
 			p[2] = q[2];
 		}
 		bldPush(p, 1.7, 0.36, hit);
+		lowEdge(h, p, hit);
 		h.pos.x = p[0];
 		h.pos.z = p[2];
 		if (h.board && h.ground) {
@@ -819,7 +888,7 @@ function take(q) {
 	if (q.t === 'nucleo') {
 		q.b.tw.powG = 1;
 		SFX.power();
-		setTimeout(() => SFX.bloom(true), 500);
+		poi(0.5, () => SFX.bloom(true));
 		say(q.b.li.length ? "Il palazzo si riaccende. Adesso l'ascensore sale." : 'Il palazzo si riaccende.', 4.5);
 	} else {
 		const c = PEZZI[q.id];
@@ -848,7 +917,7 @@ function learn(b) {
 	hero.hp = hero.max;
 	const i = b.implantPos();
 	burst(...i, 26, 4, 0.1, 1.1, 2, 2);
-	setTimeout(() => openCard(b.imp, b.kind), 1150);
+	poi(1.15, () => openCard(b.imp), true);
 }
 function dress() {
 	// cio che ha capito se lo porta addosso
@@ -866,8 +935,7 @@ function dress() {
 	drawPad();
 	return up;
 }
-function openCard(k, kind) {
-	if (!game.on) return;
+function openCard(k) {
 	const c = INN[k[0] === 'x' && k !== 'x' ? 'x' : k],
 		lv = hero.lv || 0,
 		up = dress();
@@ -878,9 +946,7 @@ function openCard(k, kind) {
 	$('card').hidden = false;
 	$('msg').classList.remove('on');
 	game.on = false;
-	inp.mx = inp.my = 0;
-	inp.k = {};
-	inp.studyH = inp.atkH = inp.jump = inp.dodgeH = false;
+	letGo();
 	if (document.pointerLockElement) document.exitPointerLock();
 	sketch(k);
 	setTimeout(() => $('cok').focus({ preventScroll: true }), 60);
@@ -919,9 +985,7 @@ function closeCard() {
 					5
 				);
 		};
-	setTimeout(() => {
-		game.calm = false;
-	}, 5200);
+	poi(5.2, () => (game.calm = false));
 }
 function sketch(k) {
 	// l'innesto prima a matita, poi a colori
@@ -1385,7 +1449,9 @@ function buildBeams() {
 }
 function keepOut(b) {
 	// gli animali non entrano nei palazzi ne nella roccia, e lasciano perdere chi si ripara
-	if (b.dead) return;
+	if (b.dead && !(b.alt > 0.05)) return; // un'aquila colpita in volo deve cadere dove la si puo raggiungere
+	const x0 = b.pos.x,
+		z0 = b.pos.z;
 	for (const q of blds) {
 		const R = q.rad + 1.5;
 		if (q.d.long) {
@@ -1413,6 +1479,21 @@ function keepOut(b) {
 		rockPush(p, 1.1 * b.s);
 		b.pos.x = p[0];
 		b.pos.z = p[2];
+	} else if (b.dead)
+		for (const r of ROCKS) {
+			const dx = b.pos.x - r.x,
+				dz = b.pos.z - r.z,
+				d = Math.hypot(dx, dz) || 1,
+				R = r.r * 1.1 + 1;
+			if (r.r < 60 && d < R) {
+				b.pos.x = r.x + (dx / d) * R;
+				b.pos.z = r.z + (dz / d) * R;
+			}
+		}
+	if (b.dead) {
+		// scivola di lato mentre cade, senza saltare
+		b.pos.x = lerp(x0, b.pos.x, 0.15);
+		b.pos.z = lerp(z0, b.pos.z, 0.15);
 	}
 	if ((hero.indoor || hero.pos.y > groundAt(hero.pos.x, hero.pos.z) + 5) && b.st === 'chase' && b.dist() > 6) b.set('home');
 }
@@ -1423,6 +1504,7 @@ function tick(dt) {
 		game.play += dt;
 		if (clock.run) clock.t = (clock.t + dt) % (clock.day + clock.night);
 	}
+	stepPoi(dt);
 	skyState();
 	if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on');
 	let k = dt;
@@ -1691,14 +1773,14 @@ function frame(t) {
 		raw = t - last;
 	last = t;
 	const re = fit.resize || (fit.want && fit.want !== dpr);
-	if (re && !document.hidden) {
+	if (re && !document.hidden && !game.lost) {
 		if (fit.want) dpr = fit.want;
 		fit.want = 0;
 		fit.resize = false;
 		size();
 		if (game.paused) draw();
 	}
-	if (document.hidden || game.paused) return;
+	if (document.hidden || game.paused || game.lost) return;
 	tick(dt);
 	draw();
 	if (raw < 200) {
@@ -1723,11 +1805,60 @@ function adapt(ms) {
 			game.up = 0;
 			fit.tried = game.t;
 			fit.want = Math.min(mx, dpr * 1.1);
+			game.q = Math.min(1, game.q + 0.1);
 		}
 	}
 }
 
+// ---------------------------------------------------------------- la scheda grafica puo sparire
+// Succede soprattutto su iPad quando si torna da un'altra app. Si salva, si mette in pausa e, appena torna, si ridipinge
+// quello che la scheda aveva disegnato da sola (il resto lo ricarica three.js). Se non torna, si ricarica la pagina.
+const lostT = { id: 0 };
+function gfxLost(e) {
+	e.preventDefault();
+	if (game.on) pause(true);
+	game.lost = true;
+	clearTimeout(lostT.id);
+	lostT.id = setTimeout(gfxDead, 5000);
+}
+function gfxDead() {
+	if (!game.lost) return;
+	if (document.hidden) return void (lostT.id = setTimeout(gfxDead, 3000));
+	const K = 'mare-di-sabbia-ricarica';
+	try {
+		const t = +sessionStorage.getItem(K) || 0;
+		if (Date.now() - t > 60000) {
+			sessionStorage.setItem(K, Date.now());
+			return location.reload();
+		}
+	} catch (e) {}
+	$('perso').hidden = false; // gia provato da poco: decide chi gioca
+}
+function gfxBack() {
+	clearTimeout(lostT.id);
+	$('perso').hidden = true;
+	game.lost = false;
+	for (const f of world.bake) f();
+	paintSky(R, true);
+	trail.at = null;
+	size();
+	game.force = game.repaint = true;
+	draw();
+}
+
 // ---------------------------------------------------------------- comandi
+const touches = {}; // dita sullo schermo: quella di sinistra cammina, le altre girano la visuale
+function letGo() {
+	// molla tutto: quando si apre una schermata o l'app perde il primo piano, nessun comando deve restare premuto
+	inp.k = {};
+	inp.mx = inp.my = inp.look[0] = inp.look[1] = 0;
+	inp.atkH = inp.jump = inp.studyH = inp.dodgeH = false;
+	inp.atkQ = inp.jumpQ = inp.dodgeQ = 0;
+	inp.mouse = null;
+	for (const k in touches) delete touches[k];
+	$('stick').style.display = 'none';
+	for (const e of document.querySelectorAll('#pad .dn')) e.classList.remove('dn');
+}
 const press = {
 	attacco(on) {
 		if (on) inp.atkQ = 0.28;
@@ -1842,6 +1973,8 @@ function setGfx(alta) {
 	gfx.alta = alta;
 	remember('mare-di-sabbia-grafica', alta ? 'alta' : 'media');
 	fit.cap = 9;
+	game.q = 1;
+	game.slow = false;
 	fit.want = Math.min(dpr, maxDpr());
 	props.at[0] = 1e9;
 	sizeWater();
@@ -1857,8 +1990,7 @@ function lock() {
 }
 function bindInput() {
 	const cv = $('c'),
-		T = {};
-	let mouse = null;
+		T = touches;
 	addEventListener('keydown', e => {
 		if (e.repeat) {
 			if (game.on) e.preventDefault();
@@ -1886,18 +2018,15 @@ function bindInput() {
 		moveKeys();
 		if (KEYS[e.code]) press[KEYS[e.code]](false);
 	});
-	addEventListener('blur', () => {
-		inp.k = {};
-		moveKeys();
-		inp.atkH = inp.jump = inp.studyH = inp.dodgeH = false;
-	});
+	addEventListener('blur', letGo);
+	for (const n of ['pointerup', 'keydown']) addEventListener(n, SFX.wake); // iOS ferma l'audio quando vuole e lo ridà solo a un gesto
 	cv.addEventListener('contextmenu', e => e.preventDefault());
 	cv.addEventListener('pointerdown', e => {
 		if (!game.on) return;
 		e.preventDefault();
 		if (e.pointerType === 'touch') {
 			setTouch(true);
-			const L = e.clientX < innerWidth * 0.46;
+			const L = e.clientX < innerWidth * 0.46 && !Object.values(T).some(q => q.L);
 			T[e.pointerId] = { L, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
 			if (L) {
 				const s = $('stick');
@@ -1911,7 +2040,7 @@ function bindInput() {
 			if (document.pointerLockElement === cv) {
 				if (e.button === 0) press.attacco(true);
 			} else {
-				mouse = { x: e.clientX, y: e.clientY, m: 0, b: e.button };
+				inp.mouse = { x: e.clientX, y: e.clientY, m: 0, b: e.button };
 				if (e.button === 0) inp.atkH = true;
 				lock();
 			}
@@ -1945,13 +2074,13 @@ function bindInput() {
 		} else if (document.pointerLockElement === cv) {
 			inp.look[0] += clamp(e.movementX, -120, 120) * 0.0025;
 			inp.look[1] += clamp(e.movementY, -120, 120) * 0.0019;
-		} else if (mouse && game.on) {
-			const dx = e.clientX - mouse.x,
-				dy = e.clientY - mouse.y;
-			mouse.m += Math.abs(dx) + Math.abs(dy);
-			mouse.x = e.clientX;
-			mouse.y = e.clientY;
-			if (mouse.m > 5) {
+		} else if (inp.mouse && game.on) {
+			const dx = e.clientX - inp.mouse.x,
+				dy = e.clientY - inp.mouse.y;
+			inp.mouse.m += Math.abs(dx) + Math.abs(dy);
+			inp.mouse.x = e.clientX;
+			inp.mouse.y = e.clientY;
+			if (inp.mouse.m > 5) {
 				inp.look[0] += dx * 0.0055;
 				inp.look[1] += dy * 0.004;
 			}
@@ -1966,8 +2095,8 @@ function bindInput() {
 			}
 			delete T[e.pointerId];
 		} else if (e.pointerType !== 'touch') {
-			if (mouse && mouse.m < 6 && mouse.b === 0 && game.on) inp.atkQ = 0.28;
-			mouse = null;
+			if (inp.mouse && inp.mouse.m < 6 && inp.mouse.b === 0 && game.on) inp.atkQ = 0.28;
+			inp.mouse = null;
 			inp.atkH = false;
 		}
 	};
@@ -1977,7 +2106,7 @@ function bindInput() {
 		const on = !!document.pointerLockElement;
 		if (!on) {
 			inp.atkH = false;
-			mouse = null;
+			inp.mouse = null;
 			if (inp.locked && game.on) {
 				inp.escT = performance.now();
 				pause(true);
@@ -2039,9 +2168,7 @@ function pause(v) {
 	game.on = !v;
 	$('menu').hidden = !v;
 	if (v) $('ora').textContent = clock.t > clock.day * 0.98 ? 'Passa al giorno' : 'Passa alla notte';
-	inp.k = {};
-	inp.mx = inp.my = 0;
-	inp.atkH = inp.studyH = inp.jump = inp.dodgeH = false;
+	letGo();
 	SFX.quiet(v);
 	if (v) {
 		if (document.pointerLockElement) document.exitPointerLock();
@@ -2061,10 +2188,10 @@ function win() {
 		`Hai studiato ${game.done.length} innesti in ${m} ${m === 1 ? 'minuto' : 'minuti'} e ${s} secondi. La città ricorda di nuovo i suoi colori.`;
 	$('fade').style.opacity = 0.92;
 	SFX.bloom(true);
-	setTimeout(() => {
+	poi(1.2, () => {
 		$('fade').style.opacity = 0;
 		$('end').hidden = false;
-	}, 1200);
+	});
 }
 function begin() {
 	SFX.init();
@@ -2076,23 +2203,26 @@ function begin() {
 	camS.init = false;
 	camS.yaw = Math.PI;
 	camS.pitch = 0.15;
-	setTimeout(() => {
-		game.calm = false;
-	}, 2500);
+	poi(2.5, () => (game.calm = false));
 	lock();
 	$('c').focus({ preventScroll: true });
 }
 function restart() {
-	// da capo, senza ricaricare la pagina
+	// da capo, senza ricaricare la pagina: si libera tutto quello che apparteneva alla partita di prima
 	wipe();
 	SFX.quiet(false);
+	letGo();
 	for (const b of beasts) {
-		world.scene.remove(b.obj);
-		world.scene.remove(b.beam);
+		world.scene.remove(b.obj, b.beam);
+		b.obj.traverse(o => o.geometry && o.geometry.dispose());
+		b.tech.dispose();
+		b.beam.material.dispose();
 	}
 	beasts.length = 0;
-	for (const w of game.waves) world.scene.remove(w.m);
+	game.waves.forEach(waveOff);
 	for (const d of game.darts) world.scene.remove(d.m);
+	dust.l.fill(0);
+	$('msg').classList.remove('on');
 	Object.assign(game, {
 		done: [],
 		play: 0,
@@ -2106,7 +2236,11 @@ function restart() {
 		hints: {},
 		respawn: 0,
 		calm: true,
-		stu: null
+		stu: null,
+		poi: [],
+		charge: 0,
+		freeze: 0,
+		sh: 0
 	});
 	game.gBeam.visible = false;
 	for (const q of items) {
@@ -2134,6 +2268,7 @@ function restart() {
 	h.pos.set(START[0], groundAt(...START), START[1]);
 	h.vel.set(0, 0, 0);
 	Object.assign(h, { yaw: Math.PI, hp: h.max, dead: 0, board: false, ground: true, atk: null, study: 0, inv: 1, lv: 0, lean: 0 });
+	for (const k of ['dodge', 'dodgeC', 'dartC', 'waveC', 'hurt', 'fight', 'combo', 'glide']) h[k] = 0;
 	rideReset();
 	lens.clear();
 	h.coat.fresh = true;
@@ -2144,7 +2279,7 @@ function restart() {
 	begin();
 }
 
-async function boot(hot) {
+async function boot() {
 	const bar = document.querySelector('#load i'),
 		nap = () => new Promise(r => setTimeout(r, 0)),
 		pr = async v => {
@@ -2164,6 +2299,8 @@ async function boot(hot) {
 		return;
 	}
 	world.scene.autoUpdate = false;
+	$('c').addEventListener('webglcontextlost', gfxLost);
+	$('c').addEventListener('webglcontextrestored', gfxBack);
 	cam = new THREE.PerspectiveCamera(58, 1, 0.12, 5200);
 	dpr = Math.min(maxDpr(), inp.touch ? 1.5 : 1.6);
 	addEventListener('resize', () => {
@@ -2186,9 +2323,7 @@ async function boot(hot) {
 			})
 		]);
 	} catch (e) {
-		$('sub').textContent = 'Non riesco a caricare le montagne. Controlla la connessione e ricarica la pagina.';
-		$('load').hidden = true;
-		return;
+		return guasto('Non riesco a caricare le montagne. Controlla la connessione e riprova.');
 	}
 	rs.flipY = false; // le pendenze seguono gli assi della trama
 	for (const t of [ra, rn, rs]) {
@@ -2199,8 +2334,8 @@ async function boot(hot) {
 	U.uRN.value = rn;
 	U.uSR.value = rs;
 	U.uDT.value = detailTexture();
-	const s0 = (hot && hot.done ? hot : loadSave()) || {};
-	if (isFinite(s0.t)) clock.t = s0.t;
+	const s = loadSave();
+	if (s.t !== null) clock.t = s.t;
 	skyState();
 	await buildGround(v => pr(0.3 + v * 0.4), D);
 	buildRocks(D);
@@ -2218,7 +2353,7 @@ async function boot(hot) {
 	buildProps();
 	buildWhirls();
 	for (const q of items)
-		if ((s0.it || []).includes(q.key)) {
+		if (s.it.includes(q.key)) {
 			q.got = true;
 			q.k = 0;
 			if (q.t === 'nucleo') {
@@ -2237,14 +2372,10 @@ async function boot(hot) {
 	buildHero();
 	buildRide();
 	await pr(0.9);
-	const s = hot && hot.done ? hot : loadSave();
-	if (s && s.done && s.done.length) {
-		game.done = s.done.filter(k => DENS.some(d => d.imp === k));
-		game.play = s.play || 0;
-		game.won = !!s.won;
-	}
+	Object.assign(game, { done: s.done, play: s.play, won: s.won });
 	buildBeasts(game.done);
 	dartG = dartGeo();
+	dartM = toonMat({ line: 0.008 });
 	waveMat = new THREE.ShaderMaterial({
 		transparent: true,
 		depthWrite: false,
@@ -2260,10 +2391,10 @@ async function boot(hot) {
 	if (SIX.every(has))
 		for (const t of world.towers) if (t.id === 'porta' || t.id === 'gate') t.mesh.material.uniforms.uCol.value = t.goal = 1;
 	dress();
-	const h = hero,
-		p = game.done.length && s && isFinite(s.x) ? [s.x, s.z] : START;
-	h.pos.set(p[0], groundAt(...p) + 0.1, p[1]);
-	h.yaw = Math.PI;
+	const old = s.done.length || s.it.length || s.play > 20; // c'e una partita da continuare
+	hero.pos.set(START[0], groundAt(...START), START[1]);
+	if (old && s.p) libera(hero.pos.set(s.p[0], s.p[1] ?? groundAt(s.p[0], s.p[2]), s.p[2]));
+	hero.yaw = Math.PI;
 	await pr(0.96);
 	bindInput();
 	armBind();
@@ -2303,9 +2434,10 @@ async function boot(hot) {
 		lock();
 	};
 	document.addEventListener('visibilitychange', () => {
-		if (document.hidden && game.on) pause(true);
+		if (document.hidden) game.on ? pause(true) : SFX.quiet(true);
+		else if (!game.paused) SFX.quiet(false);
 	});
-	if (game.done.length) {
+	if (old) {
 		$('play').textContent = 'Continua';
 		$('anew').hidden = false;
 	}
@@ -2316,7 +2448,6 @@ async function boot(hot) {
 	await pr(1);
 	$('load').hidden = true;
 	$('go').hidden = false;
-	window.claude?.hot?.snapshot?.(saveObj);
 	if (!window.__T)
 		requestAnimationFrame(t => {
 			last = t;
@@ -2324,4 +2455,7 @@ async function boot(hot) {
 		});
 	window.ready = 1;
 }
-window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+boot().catch(e => {
+	console.error(e);
+	guasto('Qualcosa si è rotto mentre preparavo il deserto. Riprova.');
+});
