@@ -145,12 +145,15 @@ function drawWater(R) {
 		vis = sc.children.map(o => o.visible);
 	for (const o of sc.children)
 		o.visible = o.visible && !!(o === world.dome || o.userData.cave || o === hero.obj || o === hero.skin || o === hero.coat.mesh);
+	const swap = () => {
+		for (const o of sc.children) if (o.userData.lite) [o.geometry, o.userData.lite] = [o.userData.lite, o.geometry];
+	};
 	U.uCam.value.copy(c.position);
 	R.setRenderTarget(water.rt);
 	R.clear();
-	[hero.skin.geometry, hero.lite] = [hero.lite, hero.skin.geometry];
+	swap();
 	R.render(sc, c);
-	[hero.skin.geometry, hero.lite] = [hero.lite, hero.skin.geometry];
+	swap();
 	R.setRenderTarget(null);
 	U.uCam.value.copy(p);
 	sc.children.forEach((o, i) => (o.visible = vis[i]));

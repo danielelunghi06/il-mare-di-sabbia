@@ -900,7 +900,7 @@ function buildShadows() {
 			c.f = 1;
 			c.T = 1;
 			c.part = 0; // la prossima fetta da rifare, 0 se non c'è nulla in sospeso
-			c.n = i > 1 ? 7 : 3;
+			c.n = i > 1 ? 12 : 5;
 			U['uS' + i].value = c.old.depthTexture;
 			U['uS' + i + 'b'].value = c.rt.depthTexture;
 		} else U.uS0.value = c.rt.depthTexture;
@@ -954,7 +954,7 @@ function castShadow(renderer, c, i, rt, part = -1) {
 			sc.overrideMaterial = m;
 			const swap = () => {
 				if (m === depthProp) for (const o of props.K) [o.count, o.userData.near] = [o.userData.near, o.count];
-				else [hero.skin.geometry, hero.lite] = [hero.lite, hero.skin.geometry];
+				else [hero.skin.geometry, hero.skin.userData.lite] = [hero.skin.userData.lite, hero.skin.geometry];
 			};
 			swap();
 			renderer.render(sc, k);
@@ -1187,7 +1187,7 @@ function buildDust() {
    else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
    else{float s=max(abs(q.x),abs(q.y))*2.;a=step(s,.96)*vA.y;c=s>.62?vec3(.03,.035,.05):mix(vec3(.15,.95,1.),vec3(1.,.12,.55),step(.5,fract(vA.w*3.)));if(vA.w>.8)c=s>.62?vec3(.03,.035,.05):vec3(1.,.9,.2);}
    if(a<.01)discard;
-   if(vA.z<.5||vA.z>3.5){vec3 P=vW+vA.x*(q.x*vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])-q.y*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));a*=smoothstep(-.03,.30,P.y-gndH(P.xz));} // si dissolve dove tocca la sabbia
+   if(vA.z<.5||vA.z>3.5){vec3 P=vW+vA.x*(q.x*vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])-q.y*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));a*=smoothstep(-.04,vA.z>3.5?.30:.13,P.y-gndH(P.xz));} // si dissolve dove tocca la sabbia
    gl_FragColor=vec4(c,a);}`
 		})
 	);

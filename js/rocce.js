@@ -178,8 +178,12 @@ function buildRocks(data) {
 			m.matrixAutoUpdate = false;
 			m.userData.st = true;
 			m.userData.near = r.k === 't5';
-			const b = _v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
-			m.userData.cave = r.k === 'a' && Math.hypot(b.x - POOL[0], b.z - POOL[1]) - g.boundingSphere.radius * r.s < 50; // si specchia nell'acqua
+			if (r.k === 'a') {
+				// si specchia nell'acqua; le parti lontane con meno triangoli
+				const b = _v.copy(g.boundingSphere.center).applyMatrix4(m.matrixWorld);
+				m.userData.cave = true;
+				if (Math.hypot(b.x - POOL[0], b.z - POOL[1]) - g.boundingSphere.radius * r.s > 50) m.userData.lite = lite(g, 3.2 / r.s);
+			}
 			world.scene.add(m);
 		}
 	}
