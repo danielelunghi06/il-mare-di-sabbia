@@ -980,7 +980,7 @@ function buildLens() {
 			depthWrite: false,
 			uniforms: lens.u,
 			vertexShader:
-				'attribute vec4 aA;varying vec4 vA;varying vec2 vR;uniform float uH;void main(){vA=aA;vR=normalize(position.xy+vec2(1e-4));gl_Position=vec4(position.xy,0.,1.);gl_PointSize=clamp(aA.x*uH,1.,510.);if(aA.y<=0.)gl_Position=vec4(9.);}',
+				'attribute vec4 aA;varying vec4 vA;varying vec2 vR;uniform float uH;void main(){vA=aA;vR=normalize(position.xy+vec2(1e-4));gl_Position=vec4(position.xy,0.,1.);gl_PointSize=clamp(aA.x*uH,1.,510.);if(aA.y<=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;}}',
 			fragmentShader:
 				COMMON +
 				`varying vec4 vA;varying vec2 vR;void main(){

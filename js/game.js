@@ -497,6 +497,7 @@ function surfAt(x, y, z, up = 0.65) {
 }
 function lowEdge(h, p, hit) {
 	// sotto la parte bassa di una rampa non si passa: ci si scorre accanto. Chi c'e gia puo solo andare verso l'alto
+	if (h.surf && h.surf.k === 'piano' && h.surf.n[1] < 0.99) return; // sulla rampa si sale comunque: i piani hanno varchi stretti
 	const H = h.board ? 1.35 : 1.6,
 		low = bldLow(...p, H);
 	if (!low) return;
@@ -1511,7 +1512,7 @@ function tick(dt) {
 		game.play += dt;
 		if (clock.run) clock.t = (clock.t + dt) % (clock.day + clock.night);
 	}
-	stepPoi(dt);
+	if (!arm.on) stepPoi(dt); // nell'armeria il mondo aspetta: niente rinascite, ascensori o messaggi
 	skyState();
 	if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on');
 	let k = dt;
@@ -1534,7 +1535,7 @@ function tick(dt) {
 				}
 		stepShots(k);
 	}
-	stepLifts(dt);
+	if (!arm.on) stepLifts(dt);
 	stepItems(dt, game.t);
 	stepStudy(k);
 	for (const b of beasts) {
@@ -1586,7 +1587,7 @@ function tick(dt) {
 			if (Math.abs(_v.z) < 2.4 && Math.hypot(_v.x, _v.y) < GATE_R - 6) win();
 		}
 	}
-	if (game.respawn && (game.respawn -= dt) <= 0) {
+	if (!arm.on && game.respawn && (game.respawn -= dt) <= 0) {
 		game.respawn = 0;
 		const h = hero;
 		let s = START,
@@ -1776,7 +1777,7 @@ function draw() {
 }
 const maxDpr = () => Math.min(devicePixelRatio || 1, gfx.alta ? 2 : 1.25);
 // Cambiare misura cancella l'immagine: si fa sempre prima di disegnare, mai dopo, altrimenti si vede un lampo nero.
-const fit = { want: 0, resize: false, cap: 9, tried: 0 };
+const fit = { want: 0, resize: false, cap: 9, tried: 0, from: null, lock: 0 };
 function frame(t) {
 	requestAnimationFrame(frame);
 	const dt = Math.min(0.05, (t - last) / 1000 || 0.016),
@@ -1803,7 +1804,18 @@ function adapt(ms) {
 	// regola la nitidezza in base alla fluidita; un aumento che non regge non viene ritentato
 	const mx = Math.min(maxDpr(), fit.cap);
 	acc = cnt = 0;
+	if (ms <= 21) fit.from = null;
 	if (ms > 21 && dpr > 0.6) {
+		if (ms < fit.lock * 1.15) return;
+		if (!fit.from) fit.from = { ms, dpr, n: 0 };
+		else if (++fit.from.n > 1 && ms > fit.from.ms * 0.94) {
+			// due cali e nessun guadagno: il freno e altrove (per esempio il risparmio energetico, che ferma tutto a 30). Si torna nitidi
+			fit.lock = ms;
+			fit.want = fit.from.dpr;
+			fit.from = null;
+			game.q = 1;
+			return;
+		}
 		if (game.t - fit.tried < 12) fit.cap = Math.min(fit.cap, dpr * 0.97);
 		fit.want = Math.max(0.6, dpr * (ms > 30 ? 0.78 : 0.88));
 		game.q = ms > 30 ? 0.7 : 0.85;
@@ -1846,6 +1858,7 @@ function gfxDead() {
 }
 function gfxBack() {
 	clearTimeout(lostT.id);
+	if (!window.ready) return gfxDead(); // successo durante il caricamento: meta delle carte manca, si ricomincia a caricare
 	$('perso').hidden = true;
 	game.lost = false;
 	for (const f of world.bake) f();
@@ -1983,6 +1996,8 @@ function setGfx(alta) {
 	gfx.alta = alta;
 	remember('mare-di-sabbia-grafica', alta ? 'alta' : 'media');
 	fit.cap = 9;
+	fit.lock = 0;
+	fit.from = null;
 	game.q = 1;
 	game.slow = false;
 	fit.want = Math.min(dpr, maxDpr());
@@ -2034,7 +2049,8 @@ function bindInput() {
 	cv.addEventListener('pointerdown', e => {
 		if (!game.on) return;
 		e.preventDefault();
-		if (e.pointerType === 'touch') {
+		if (e.pointerType !== 'mouse') {
+			// dita e matita
 			setTouch(true);
 			const L = e.clientX < innerWidth * 0.46 && !Object.values(T).some(q => q.L);
 			T[e.pointerId] = { L, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
@@ -2104,7 +2120,7 @@ function bindInput() {
 				$('stick').style.display = 'none';
 			}
 			delete T[e.pointerId];
-		} else if (e.pointerType !== 'touch') {
+		} else if (e.pointerType === 'mouse') {
 			if (inp.mouse && inp.mouse.m < 6 && inp.mouse.b === 0 && game.on) inp.atkQ = 0.28;
 			inp.mouse = null;
 			inp.atkH = false;
@@ -2289,6 +2305,25 @@ function restart() {
 	begin();
 }
 
+function sure(b, f) {
+	// cancella la partita: il primo tocco chiede, il secondo entro tre secondi fa
+	const txt = b.textContent;
+	let id = 0;
+	const back = () => {
+		clearTimeout(id);
+		id = 0;
+		b.textContent = txt;
+	};
+	b.onclick = () => {
+		if (id) {
+			back();
+			f();
+			return;
+		}
+		b.textContent = 'Sicuro? Premi ancora';
+		id = setTimeout(back, 3000);
+	};
+}
 async function boot() {
 	const bar = document.querySelector('#load i'),
 		nap = () => new Promise(r => setTimeout(r, 0)),
@@ -2420,9 +2455,7 @@ async function boot() {
 		}
 	};
 	$('play').onclick = begin;
-	$('anew').onclick = restart;
-	$('again').onclick = restart;
-	$('rst').onclick = restart;
+	for (const k of ['anew', 'again', 'rst']) sure($(k), restart);
 	$('res').onclick = () => pause(false);
 	$('pau').onclick = () => pause(true);
 	$('snd').onclick = toggleSnd;

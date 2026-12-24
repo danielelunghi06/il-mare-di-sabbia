@@ -1150,7 +1150,7 @@ function buildDust() {
 			blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 			vertexShader:
 				COMMON +
-				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vA=aA;vW=position;vD=vec2(1.,0.);vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));}}`,
+				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vA=aA;vW=position;if(aA.y<=0.){vL=0.;vD=vec2(1.,0.);gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}vD=vec2(1.,0.);vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));}}`,
 			fragmentShader:
 				COMMON +
 				`varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
