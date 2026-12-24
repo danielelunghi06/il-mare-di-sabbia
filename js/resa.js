@@ -183,8 +183,15 @@ function finish(R, t, sp) {
 	go(fi, post.main, s, null);
 }
 // ---------------------------------------------------------------- le sei luci piu vicine e la torcia
-const lampS = { k: 0 },
+const lampS = { k: 0, sun: 1, t: 0 },
 	fillC = new THREE.Vector3();
+function sunAt(p) {
+	// il sole (o la luna) arriva a chi sta in p? dune, palazzi e rocce lungo la direzione della luce
+	const a = [p.x, p.y + 1.1, p.z];
+	for (let t = 2; t < 260; t *= 1.35) if (groundAt(a[0] + SUN[0] * t, a[2] + SUN[2] * t) > a[1] + SUN[1] * t) return 0;
+	const e = mad(a, SUN, 150);
+	return bldRay(a, e) < 1 || rockRay(a, e) < 1 ? 0 : 1;
+}
 function stepLights(dt, yaw) {
 	const h = hero.pos,
 		L = [];
@@ -210,13 +217,16 @@ function stepLights(dt, yaw) {
 			c.set(0, 0, 0);
 		}
 	}
+	if ((lampS.t -= dt) <= 0) {
+		lampS.t = 0.25;
+		lampS.sun = U.uNight.value > 0 && !hero.indoor ? sunAt(h) : 0;
+	}
 	const g = GA[gaAt(h.x, h.z)] / 255,
 		low = h.y - groundAt(h.x, h.z) < 9,
 		want = hero.dead
 			? 0
 			: Math.max(
-					U.uNight.value * 0.36,
-					clamp(-clock.el / 12, 0, 0.36),
+					Math.max(U.uNight.value * 0.36, clamp(-clock.el / 12, 0, 0.36)) * (1 - 0.7 * lampS.sun * U.uNight.value), // sotto la luna la torcia serve poco
 					hero.indoor ? 0.62 : 0,
 					low ? clamp(1.05 - g * 2.2, 0, 1) : 0
 				);
