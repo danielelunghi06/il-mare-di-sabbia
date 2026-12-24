@@ -58,8 +58,10 @@ async function buildGround(tick, rocks) {
 		each(r.x, r.z, r.r * 2, (k, d) => {
 			HM[k] += r.r * 0.07 * Math.exp(-sq(d / (r.r * 0.9)));
 		});
-	each(POOL[0], POOL[1], POOL[2] * 1.7, (k, d) => {
-		HM[k] -= 2.0 * (1 - sst(POOL[2] * 0.45, POOL[2] * 1.5, d));
+	each(POOL[0], POOL[1], POOL[2] * 2, (k, d) => {
+		const x = (k % HN) * CELL,
+			z = ((k / HN) | 0) * CELL;
+		HM[k] -= 2.0 * (1 - sst(POOL[2] * 0.45, POOL[2] * 1.5, d * (1 + 0.55 * pn(x / 9, z / 9) + 0.2 * pn(x / 3.4, z / 3.4)))); // riva irregolare
 	});
 	for (const r of ROCKS.slice(0, 2)) {
 		const g = rocks[r.k].g,
@@ -280,13 +282,13 @@ void main(){
   if(tm>0.){vec2 tu=p/64.;const float o1=1./${TR}.;vec2 cc=texture2D(uTrail,tu).rg,x=texture2D(uTrail,tu+vec2(o1,0.)).rg,z=texture2D(uTrail,tu+vec2(0.,o1)).rg;tr=cc.r*tm;
    vec2 gd=vec2((x.g-x.r)-(cc.g-cc.r),(z.g-z.r)-(cc.g-cc.r))*tm*2.4;gd/=1.+length(gd)*.9;m=normalize(m-vec3(gd.x,0.,gd.y));}
   // colore: ocra e ferro a chiazze larghe, creste chiare, conche scure, granelli scuri nei solchi
-  vec3 alb=mix(vec3(.415,.232,.118),vec3(.690,.440,.240),smoothstep(.22,.78,A.r*.45+B.r*.35+C.r*.20));
+  vec3 alb=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),smoothstep(.22,.78,A.r*.45+B.r*.35+C.r*.20));
   alb=mix(alb,alb*vec3(1.06,.84,.68),smoothstep(.48,.80,A.g*.7+B.b*.3)*.75);
   alb*=.70+.60*g.b;alb*=1.+(r1.b-.5)*.42*a1+(r2.b-.5)*.22*a2;alb*=1.+(G.b-.5)*.46*near;alb*=mix(1.,.80,step(.93,G.a)*near);
   alb*=1.-.20*tr;alb*=1.-.55*ga.b;
   float nl=max(dot(m,uSun),0.);
   c=nal(alb)*(sun*nl*vis+ambient(m)*1.05*ao);
-  c+=alb*vec3(1.,.60,.36)*dot(uSunC,vec3(.333))*.16*ao*(1.-ao)*4.*(1.-uNight*.75); // luce rimbalzata dove il cielo e coperto
+  c+=alb*vec3(1.,.70,.48)*dot(uSunC,vec3(.333))*.16*ao*(1.-ao)*4.*(1.-uNight*.75); // luce rimbalzata dove il cielo e coperto
   float bk=pow(max(dot(-V,uSun),0.),5.);c+=alb*uSunC*bk*.55*vis*(1.-m.y*.55); // controluce: le creste si accendono
   float sp=texture2D(uNoise,p*29.1/256.).g*texture2D(uNoise,p*18.3/256.+V.xz*.35).b;c+=uSunC*smoothstep(.84,.95,sp)*vis*1.3*(1.-smoothstep(3.,22.,dist));
   c+=alb*lights(vW,m);
@@ -476,7 +478,7 @@ const KEYS_SKY = [
 	],
 	[
 		28,
-		[1.3, 0.92, 0.57],
+		[1.3, 0.94, 0.61],
 		[0.24, 0.3, 0.47],
 		[0.56, 0.45, 0.39],
 		[0.46, 0.53, 0.72],
@@ -494,7 +496,7 @@ const KEYS_SKY = [
 	],
 	[
 		48,
-		[0.86, 0.67, 0.47],
+		[0.88, 0.71, 0.53],
 		[0.19, 0.25, 0.4],
 		[0.3, 0.29, 0.33],
 		[0.34, 0.4, 0.54],

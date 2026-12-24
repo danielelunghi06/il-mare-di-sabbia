@@ -7,12 +7,69 @@ const ROCK_FS =
 	ROCK_GL +
 	`varying vec3 vW,vN;varying float vO;void main(){
  vec3 n=normalize(vN),V=normalize(uCam-vW),g=n;float dist=length(uCam-vW),ao=vO*vO*(3.-2.*vO);ao=max(mix(vO,ao,.4),.035);
- float vis=dot(g,uSun)>0.?terrVis(vW-vec3(0.,vW.y,0.))*0.+shad(vW,g):0.;
- vec3 a=rockAlb(vW,n,dist,smoothstep(.25,.7,vO));vec3 c=rockLit(vW,a,n,V,ao,vis);
+ float vis=dot(g,uSun)>0.?shad(vW,g):0.;
+ vec3 a=rockAlb(vW,n,dist,smoothstep(.25,.7,vO));
+ {float gh=vW.y-gndH(vW.xz);if(gh<3.5){vec4 z=nS(vW.xz*.42+vW.y*.2),y=nS(vW.xz*2.3);float top=.08+.95*z.r*z.r+.22*y.g,s=smoothstep(.10,-.04,gh-top);
+  vec3 sc=mix(vec3(.43,.255,.145),vec3(.70,.47,.285),z.g*.6+y.r*.4);a=mix(a,sc,max(s,smoothstep(top+1.9,top,gh)*.38*smoothstep(.35,.7,y.b)));n=normalize(mix(n,normalize(g+vec3(0.,.9,0.)),s*.8));ao=mix(ao,max(ao,.32),s);}}
+ vec3 c=rockLit(vW,a,n,V,ao,vis);
  float T=fogT(vW);c=c*T+fogc(-V)*(1.-T);gl_FragColor=vec4(outc(c),0.);}`;
 
 const rockT = {},
 	rockI = [];
+// Infittisce solo gli spigoli vivi e lunghi (aperture, creste vicine a terra): il profilo smette di essere una spezzata.
+// Il criterio dipende solo dai due estremi dello spigolo, quindi i triangoli vicini restano combacianti.
+function smussa(P, N, A, I, top) {
+	const p = Array.from(P),
+		n = Array.from(N, v => v / 127),
+		a = Array.from(A);
+	let ix = I;
+	for (let it = 0; it < 2; it++) {
+		const M = new Map(),
+			out = [],
+			mid = (i, j) => {
+				const u = i * 3,
+					v = j * 3,
+					d = n[i * 4] * n[j * 4] + n[i * 4 + 1] * n[j * 4 + 1] + n[i * 4 + 2] * n[j * 4 + 2];
+				if (d > 0.76 || p[u + 1] + p[v + 1] > top * 2) return -1;
+				const e = [p[v] - p[u], p[v + 1] - p[u + 1], p[v + 2] - p[u + 2]],
+					L = len(e);
+				if (L < 0.75) return -1;
+				const k = i < j ? i * 65536 + j : j * 65536 + i;
+				let m = M.get(k);
+				if (m !== undefined) return m;
+				// punto medio portato sulla curva che le due normali suggeriscono, con un poco di irregolarita
+				const na = [n[i * 4], n[i * 4 + 1], n[i * 4 + 2]],
+					nb = [n[j * 4], n[j * 4 + 1], n[j * 4 + 2]],
+					c = [(p[u] + p[v]) / 2, (p[u + 1] + p[v + 1]) / 2, (p[u + 2] + p[v + 2]) / 2],
+					q = nrm(add(na, nb)),
+					f = clamp(((dot(e, nb) - dot(e, na)) / 4) * -0.75, -0.28 * L, 0.28 * L) + 0.13 * L * pn(c[0] * 0.9 + c[1] * 0.7, c[2] * 0.9 - c[1] * 0.5);
+				m = p.length / 3;
+				p.push(c[0] + q[0] * f, c[1] + q[1] * f, c[2] + q[2] * f);
+				n.push(q[0], q[1], q[2], 0);
+				a.push((a[i] + a[j]) / 2);
+				M.set(k, m);
+				return m;
+			};
+		for (let t = 0; t < ix.length; t += 3) {
+			const i = ix[t],
+				j = ix[t + 1],
+				k = ix[t + 2],
+				x = mid(i, j),
+				y = mid(j, k),
+				z = mid(k, i),
+				c = (x >= 0) + (y >= 0) + (z >= 0);
+			if (!c) out.push(i, j, k);
+			else if (c === 3) out.push(i, x, z, x, j, y, z, y, k, x, y, z);
+			else if (c === 1) x >= 0 ? out.push(i, x, k, x, j, k) : y >= 0 ? out.push(j, y, i, y, k, i) : out.push(k, z, j, z, i, j);
+			else if (z < 0) out.push(x, j, y, i, x, y, i, y, k);
+			else if (x < 0) out.push(y, k, z, j, y, z, j, z, i);
+			else out.push(z, i, x, k, z, x, k, x, j);
+		}
+		ix = out;
+		if (!M.size) break;
+	}
+	return [new Float32Array(p), new Int8Array(n.map(v => clamp(v * 127, -127, 127))), new Uint8Array(a), new Uint16Array(ix)];
+}
 function decodeRock(d, k) {
 	const parts = d.parts.map(p => {
 		const q = new Uint16Array(b64u8(p.p).buffer),
@@ -26,11 +83,12 @@ function decodeRock(d, k) {
 				P[i * 3 + c] = d.lo[c] + (q[i * 3 + c] / 65535) * (d.hi[c] - d.lo[c]);
 				N4[i * 4 + c] = N[i * 3 + c];
 			}
-		const g = new THREE.BufferGeometry();
-		g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-		g.setAttribute('normal', new THREE.BufferAttribute(N4, 4, true));
-		g.setAttribute('aO', new THREE.BufferAttribute(b64u8(p.a), 1, true));
-		g.setIndex(new THREE.BufferAttribute(I, 1));
+		const g = new THREE.BufferGeometry(),
+			[P2, N2, A2, I2] = k === 'a' || k === 'b' ? smussa(P, N4, b64u8(p.a), I, 30) : [P, N4, b64u8(p.a), I]; // si vede liscio, ma ci si urta contro la forma originale
+		g.setAttribute('position', new THREE.BufferAttribute(P2, 3));
+		g.setAttribute('normal', new THREE.BufferAttribute(N2, 4, true));
+		g.setAttribute('aO', new THREE.BufferAttribute(A2, 1, true));
+		g.setIndex(new THREE.BufferAttribute(I2, 1));
 		g.computeBoundingSphere();
 		return { g, P, I };
 	});

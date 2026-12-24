@@ -43,11 +43,11 @@ function stoneGeo(sd, fl) {
 	const b = new Nat(),
 		r = rng(sd),
 		cut = [...Array(7)].map(() => [nrm([r() - 0.5, r() * 0.9 - 0.25, r() - 0.5]), 0.62 + 0.3 * r()]),
-		c = [0.3, 0.13, 0.066],
-		d = [0.5, 0.29, 0.165],
+		c = [0.4, 0.19, 0.105],
+		d = [0.62, 0.39, 0.24],
 		k = r();
 	b.ball([0, 0.1, 0], 1, {
-		m: 14,
+		m: 11,
 		R: v => {
 			let q = mul(v, 1 + 0.22 * pn(v[0] * 1.3 + sd, v[2] * 1.3 + v[1]));
 			for (const [n, l] of cut) {
@@ -244,7 +244,7 @@ function buildProps() {
 		world.scene.add(q);
 		props.K.push(q);
 	};
-	for (let i = 0; i < 3; i++) add_(stoneGeo(41 + i * 13, [0.62, 0.45, 0.8][i]), st, 260);
+	for (let i = 0; i < 3; i++) add_(stoneGeo(41 + i * 13, [0.62, 0.45, 0.8][i]), st, 340);
 	add_(shrubGeo(5), sh, 60);
 	add_(shrubGeo(19), sh, 60);
 	add_(tuftGeo(8), tu, 160);
@@ -287,18 +287,19 @@ function propCell(i, j) {
 	const X = () => (i + r()) * B,
 		Zz = () => (j + r()) * B;
 	// gruppi di sassi: uno grande e i suoi frammenti attorno
-	for (let n = 0; n < (rk ? 5 : stony > 0.02 ? 3 : 1); n++) {
+	for (let n = 0; n < (rk ? 8 : stony > 0.02 ? 6 : 3); n++) {
 		const x = X(),
 			z = Zz(),
-			s = (0.12 + 0.42 * Math.pow(r(), 2.2)) * (rk ? 1.5 : 1);
+			s = (0.11 + 0.44 * Math.pow(r(), 2.4)) * (rk ? 1.5 : 1);
 		put((r() * 3) | 0, x, z, s, 0.18);
-		for (let q = 0; q < 2 + 6 * r(); q++) {
+		for (let q = 0; q < 3 + 9 * r(); q++) {
 			const a = r() * TAU,
 				d = s * (1.2 + 5 * r() * r());
 			put((r() * 3) | 0, x + Math.cos(a) * d, z + Math.sin(a) * d, s * (0.12 + 0.34 * r()), 0.1);
 		}
 	}
-	for (let n = 0; n < (green > 0.05 ? 3 : r() < 0.5 ? 1 : 0); n++) {
+	const dark = GA[gaAt(cx, cz)] < 130;
+	for (let n = 0; n < (dark ? 0 : green > 0.02 ? 4 : r() < 0.6 ? 1 : 0); n++) {
 		const x = X(),
 			z = Zz();
 		put(3 + ((r() * 2) | 0), x, z, 0.75 + 0.7 * r());
