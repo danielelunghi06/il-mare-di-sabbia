@@ -1843,7 +1843,6 @@ function buildTowers() {
 		FORMS[d.f](b);
 		blds.push(b.finish());
 	});
-	U.uGA.value.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------- cose da raccogliere: nuclei (riaccendono il palazzo) e pezzi (serviranno a costruire le armi)

@@ -12,7 +12,7 @@ const gaAt = (x, z) => {
 		j = clamp(((z + HALF) / 2) | 0, 0, GN - 1);
 	return (j * GN + i) * 4;
 };
-async function buildGround(tick, renderer, rocks) {
+async function buildGround(tick, rocks) {
 	for (let i = 0; i < GA.length; i += 4) {
 		GA[i] = 255;
 		GA[i + 3] = 255;
@@ -98,6 +98,96 @@ async function buildGround(tick, renderer, rocks) {
 				GA[k] = Math.min(GA[k], 255 * lerp(0.45, 1, sst(0.55, 1.4, d)));
 			}
 	}
+}
+// La sabbia portata dal vento si appoggia a muri e rocce: rampa alta dal lato esposto, coda lunga dietro, scavo ai fianchi.
+// Alza il terreno vero, quindi ci si cammina sopra, e scurisce il cielo coperto vicino agli ostacoli alti.
+function accumula() {
+	const h0 = HM.slice(),
+		cover = new Float32Array(GN * GN).fill(1);
+	const seg = (x0, z0, x1, z1, base, H, w, tall) => {
+		// base: quota da raggiungere comunque (piede del muro), null per le rocce
+		const ex = x1 - x0,
+			ez = z1 - z0,
+			L2 = ex * ex + ez * ez || 1e-6,
+			W = w * 1.7,
+			i0 = clamp(Math.floor((Math.min(x0, x1) - W + HALF) / CELL), 1, HN - 2),
+			i1 = clamp(Math.ceil((Math.max(x0, x1) + W + HALF) / CELL), 1, HN - 2),
+			j0 = clamp(Math.floor((Math.min(z0, z1) - W + HALF) / CELL), 1, HN - 2),
+			j1 = clamp(Math.ceil((Math.max(z0, z1) + W + HALF) / CELL), 1, HN - 2);
+		for (let j = j0; j <= j1; j++)
+			for (let i = i0; i <= i1; i++) {
+				const x = i * CELL - HALF,
+					z = j * CELL - HALF,
+					t = clamp(((x - x0) * ex + (z - z0) * ez) / L2, 0, 1),
+					dx = x - x0 - ex * t,
+					dz = z - z0 - ez * t,
+					d = Math.hypot(dx, dz);
+				if (d > W) continue;
+				const q = d > 0.01 ? (dx * WN[0] + dz * WN[2]) / d : 0, // meno 1 sopravento, piu 1 sottovento
+					R = w * (q > 0 ? 1 + 0.7 * q : 1),
+					u = 1 - d / R;
+				if (u <= 0) continue;
+				const nz = 0.5 + 0.9 * pn(x / 7.3 + 11, z / 7.3) + 0.35 * pn(x / 2.6, z / 2.6 + 31),
+					k = j * HN + i,
+					up = H * clamp(nz, 0.12, 1.15) * (0.52 + 0.48 * Math.abs(q)),
+					top = base === null ? h0[k] + up : Math.max(h0[k], base + up);
+				HM[k] = Math.max(HM[k], lerp(h0[k], top, Math.pow(u, 1.45)));
+			}
+		if (tall)
+			for (let z = Math.min(z0, z1) - 5; z <= Math.max(z0, z1) + 5; z += 2)
+				for (let x = Math.min(x0, x1) - 5; x <= Math.max(x0, x1) + 5; x += 2) {
+					const k = gaAt(x, z) / 4,
+						cx = (k % GN) * 2 + 1 - HALF,
+						cz = ((k / GN) | 0) * 2 + 1 - HALF,
+						t = clamp(((cx - x0) * ex + (cz - z0) * ez) / L2, 0, 1);
+					cover[k] = Math.min(cover[k], lerp(1 - 0.5 * tall, 1, sst(0.2, 4.2, Math.hypot(cx - x0 - ex * t, cz - z0 - ez * t))));
+				}
+	};
+	for (const b of blds) {
+		for (const w of b.wl) {
+			if (w[4] > 0.6 || w[5] < 0.6) continue;
+			const a = b.W(w[0], 0, w[1]),
+				c = b.W(w[2], 0, w[3]),
+				k = clamp((w[5] - w[4]) / 4, 0.12, 1);
+			seg(a[0], a[2], c[0], c[2], Math.min(a[1], c[1]) - 0.1, 1.05 * k, 1 + 2.7 * k, k > 0.6 ? 1 : 0);
+		}
+		for (const c of b.cy)
+			if (c[3] < 0.6) {
+				const a = b.W(c[0], 0, c[1]);
+				seg(a[0], a[2], a[0], a[2], a[1] - 0.1, 0.28, c[2] + 1.3, 0);
+			}
+	}
+	for (const r of rockI) {
+		const T = r.t.T,
+			big = clamp(r.r / 12, 0.1, 1),
+			at = (o, y) => {
+				const lx = T[o] * r.s,
+					lz = T[o + 2] * r.s;
+				return [lx * r.c + lz * r.n + r.x, T[o + 1] * r.s + r.y, -lx * r.n + lz * r.c + r.z];
+			};
+		for (let o = 0; o < T.length; o += 9) {
+			const y0 = Math.min(T[o + 1], T[o + 4], T[o + 7]) * r.s + r.y,
+				y1 = Math.max(T[o + 1], T[o + 4], T[o + 7]) * r.s + r.y;
+			if (y1 < r.y - 14 || y0 > r.y + 14) continue;
+			const P = [at(o), at(o + 3), at(o + 6)],
+				g = groundAt(P[0][0], P[0][2]) + 0.12;
+			if (y0 > g || y1 < g) continue;
+			// dove il triangolo taglia il piano della sabbia
+			const c = [];
+			for (let i = 0; i < 3; i++) {
+				const a = P[i],
+					b = P[(i + 1) % 3];
+				if (a[1] < g !== b[1] < g) c.push(mix3(a, b, (g - a[1]) / (b[1] - a[1])));
+			}
+			if (c.length < 2) continue;
+			const wet = sst(POOL[2] * 1.25, POOL[2] * 1.9, Math.hypot(c[0][0] - POOL[0], c[0][2] - POOL[1]));
+			if (wet > 0) seg(c[0][0], c[0][2], c[1][0], c[1][2], null, 1.25 * big * wet, 0.8 + 3.4 * big, big > 0.5 ? 0.7 : 0);
+		}
+	}
+	for (let k = 0; k < cover.length; k++) GA[k * 4] *= cover[k];
+}
+// carte per la scheda grafica: quote, luce del cielo, rumore, normali, orizzonti. Si rifanno anche se il contesto grafico si perde
+function bakeGround(renderer) {
 	const tx = (a, n, f, t, l) => {
 		const q = new THREE.DataTexture(a, n, n, f, t);
 		q.minFilter = q.magFilter = l ? THREE.LinearFilter : THREE.NearestFilter;
@@ -151,9 +241,7 @@ async function buildGround(tick, renderer, rocks) {
 	U.uNM.value = pass(
 		`float a=H(c+ivec2(-1,0)),b=H(c+ivec2(1,0)),d=H(c+ivec2(0,-1)),e=H(c+ivec2(0,1));vec3 n=normalize(vec3(a-b,${(2 * CELL).toFixed(6)},d-e));gl_FragColor=vec4(n.x*.5+.5,n.z*.5+.5,clamp(.5-(a+b+d+e-4.*h)*.55,0.,1.),hor(c,h,3.14159265));`
 	);
-	await tick(0.8);
 	U.uHZ.value = pass('gl_FragColor=vec4(hor(c,h,0.),hor(c,h,.7853982),hor(c,h,1.5707963),hor(c,h,2.3561945));');
-	await tick(1);
 }
 const b64u8 = s => {
 	const b = atob(s),
@@ -205,7 +293,7 @@ void main(){
   // sabbia portata dal vento: fili sottili che corrono a terra
   vec2 w=vec2(dot(p,W),dot(p,X));float ws=smoothstep(.50,.80,n2(vec2(w.x*.10-uT*1.7,w.y*.9+.5*sin(w.x*.12)))*.6+n2(vec2(w.x*.31-uT*3.6,w.y*2.3))*.4);
   ws*=smoothstep(.42,.72,nS(vec2(w.x*.016-uT*.10,w.y*.03)).r)*smoothstep(3.,14.,dist)*(1.-smoothstep(130.,420.,dist))*smoothstep(.35,.85,ga.r);
-  c=mix(c,nal(vec3(.74,.50,.30))*(sun*(.30+.55*uSun.y+bk*.8)*vis+ambient(vec3(0.,1.,0.))),ws*.42);
+  c=mix(c,nal(vec3(.74,.50,.30))*(sun*(.30+.55*uSun.y+bk*.8)*vis+ambient(vec3(0.,1.,0.))),ws*mix(.24,.10,uNight));
  }
  if(rk>.01){vec3 m=n;vec3 a=rockAlb(vW,m,dist,1.);c=mix(c,rockLit(vW,a,m,V,min(ao,.55+.45*g.b),vis),rk);}
  vec3 o=c*T+fogc(-V)*(1.-T);

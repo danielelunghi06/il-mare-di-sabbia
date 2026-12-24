@@ -102,7 +102,6 @@ function buildRocks(data) {
 				k = gaAt(x, z);
 			GA[k + 2] = 255 * (1 - sst(0.5, 1.7, groundAt(x, z) - y + 0.9));
 		}
-	U.uGA.value.needsUpdate = true;
 	world.poolY = y;
 	const w = new THREE.Mesh(
 		new THREE.CircleGeometry(pr * 1.5, 40),

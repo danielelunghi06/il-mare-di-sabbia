@@ -162,7 +162,8 @@ function finish(R, t, sp) {
 	go(fi, post.main, s, null);
 }
 // ---------------------------------------------------------------- le sei luci piu vicine e la torcia
-const lampS = { k: 0 };
+const lampS = { k: 0 },
+	fillC = new THREE.Vector3();
 function stepLights(dt, yaw) {
 	const h = hero.pos,
 		L = [];
@@ -199,6 +200,11 @@ function stepLights(dt, yaw) {
 					low ? clamp(1.05 - g * 2.2, 0, 1) : 0
 				);
 	lampS.k = damp(lampS.k, want, 2.5, dt);
+	// riempimento: poco sotto il sole, di piu in ombra, al chiuso e di notte
+	const nk = U.uNight.value,
+		f = lerp(0.42, 1.05, Math.max(air.dark, nk, sst(4, -6, clock.el)));
+	fillC.set(lerp(lerp(0.78, 0.4, nk), 0.95, air.dark), lerp(lerp(0.82, 0.55, nk), 0.86, air.dark), lerp(lerp(1, 1.05, nk), 0.8, air.dark)).multiplyScalar(f);
+	U.uFill.value.lerp(fillC, 1 - Math.exp(-3 * dt));
 	const fx = Math.sin(yaw),
 		fz = Math.cos(yaw);
 	U.uLamp.value.set(h.x + fx * 0.35, h.y + 1.5, h.z + fz * 0.35, lampS.k * 1.15);

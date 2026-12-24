@@ -300,6 +300,7 @@ const U = {
 	uEl: { value: 0.23 },
 	uNight: { value: 0 },
 	uSunK: { value: 1 }, // forza della luce per il disegno a tinte piatte, da 0 a 1
+	uFill: V3(0.4, 0.4, 0.5), // luce di riempimento: solo per il ragazzo, perche non diventi mai una sagoma nera
 	uSunC: V3(2.15, 1.17, 0.62),
 	uAmbA: V3(0.33, 0.37, 0.6),
 	uAmbT: V3(1.05, 0.52, 0.32),
@@ -334,7 +335,10 @@ float shM(vec3 p,vec3 n){vec3 q=p+n*.14,c=(uM1*vec4(q,1.)).xyz*.5+.5,d=(uM1b*vec
 float shad(vec3 p,vec3 n){vec3 c=(uM0*vec4(p+n*.025,1.)).xyz*.5+.5;float w=inw(c,.01,.07);if(w>=1.)return pcf(uS0,c,.00006);float m=shM(p,n);return w>0.?mix(m,pcf(uS0,c,.00006),w):m;}
 vec3 ambient(vec3 n){float w=dot(n,normalize(vec3(uSun.x,.15,uSun.z)))*.5+.5;w=w*w;return mix(uAmbA,uAmbT,w)*.62*(.70+.30*n.y)+uAmbS*.17*max(dot(n,normalize(vec3(-.3,.62,.72))),0.);}
 vec3 lights(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<6;i++){vec3 d=uLP[i].xyz-p;float r=uLP[i].w,l2=dot(d,d);if(l2<r*r){float l=sqrt(l2)+.001,a=1.-l2/(r*r);s+=uLC[i]*a*a/(1.+l2*28./(r*r))*max(dot(n,d/l)*.75+.25,0.);}}
- if(uLamp.w>.001){vec3 d=uLamp.xyz-p;float l=length(d)+.001;d/=l;float k=smoothstep(.70,.97,dot(-d,uLampD))+.10;s+=vec3(1.,.84,.62)*uLamp.w*k*max(dot(n,d)*.8+.2,0.)/(1.+l*l*.012)*smoothstep(46.,20.,l);}return s;}
+ // torcia: cono morbido davanti, e un lume diffuso alle spalle che rischiara il ragazzo e la sabbia attorno
+ if(uLamp.w>.001){vec3 d=uLamp.xyz-p;float l=length(d)+.001;d/=l;float q=dot(-d,uLampD),k=smoothstep(.35,.99,q);k=k*k*.62+smoothstep(.88,.99,q)*.30;
+  s+=vec3(1.,.83,.60)*uLamp.w*k*max(dot(n,d)*.7+.3,0.)/(1.+l*l*.011)*smoothstep(56.,18.,l);
+  vec3 e=uLamp.xyz+vec3(0.,1.2,0.)-vec3(uLampD.x,0.,uLampD.z)*2.3-p;float m=dot(e,e);s+=vec3(1.,.80,.56)*uLamp.w*.52*max(dot(n,e)/sqrt(m)*.6+.4,0.)/(1.+m*.13);}return s;}
 float n2(vec2 p){return texture2D(uNoise,p/256.).r;}
 vec4 nS(vec2 p){vec2 i=floor(p-.5),f=fract(p-.5);f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/256.,0.);} // rumore morbido, quattro canali con una lettura sola
 float gndH(vec2 p){ // quota della sabbia in un punto del mondo
@@ -742,7 +746,7 @@ vec4 w=modelMatrix*vec4(transformed,1.);vW=w.xyz;vN=mat3(modelMatrix)*objectNorm
 const NAT_FS =
 	COMMON +
 	`
-varying vec3 vW,vN,vP;varying vec4 vC;varying vec2 vU;uniform float uHit,uBump,uFade,uKind;uniform sampler2D uGA;
+varying vec3 vW,vN,vP;varying vec4 vC;varying vec2 vU;uniform float uHit,uBump,uFade;uniform vec3 uFill;uniform sampler2D uGA;
 float tri(vec3 p,vec3 n){n=abs(n);n/=n.x+n.y+n.z;return n2(p.yz)*n.x+n2(p.zx)*n.y+n2(p.xy)*n.z;}
 void main(){
  vec3 n=normalize(vN),V=normalize(uCam-vW);if(!gl_FrontFacing)n=-n;float dist=length(uCam-vW);
@@ -761,6 +765,9 @@ void main(){
  vec3 lit=nal(c)*(uSunC*wr*vis+ambient(n)*1.25*ao);
  vec3 H=normalize(uSun+V);float sp=pow(max(dot(n,H),0.),mix(14.,90.,gl))*(.04+.55*gl);lit+=uSunC*sp*vis*max(nl,0.)*2.;
  float fr=pow(1.-max(dot(n,V),0.),3.);lit+=(uSunC*.55*vis*pow(max(dot(-V,uSun),0.),1.5)+uAmbS*.14*ao)*fr*(.35+gl)*(1.-.72*step(2.5,vU.x));lit+=(c+gl*.06)*lights(vW,n);
+ #ifdef RAGAZZO
+ float nv=max(dot(n,V),0.);lit+=c*uFill*(.45+.75*nv)+uFill*vec3(.95,1.,1.15)*.060*pow(1.-nv,2.2)*(.5+.5*n.y)*(1.-.8*step(2.5,vU.x));
+ #endif
  float T=fogT(vW);vec3 o=lit*T+fogc(-V)*(1.-T);vec3 g=outc(o);g=mix(g,vec3(1.),clamp(uHit-.35,0.,1.)*1.1);
  if(uFade<1.&&fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>uFade)discard;
  gl_FragColor=vec4(g,0.);
@@ -771,7 +778,7 @@ function natMat(o = {}) {
 		fragmentShader: NAT_FS,
 		side: o.side ?? THREE.DoubleSide,
 		skinning: !!o.skin,
-		defines: { KIND: o.kind || 0 },
+		defines: { KIND: o.kind || 0, ...(o.hero ? { RAGAZZO: 1 } : {}) },
 		uniforms: { ...U, uHit: { value: 0 }, uBump: { value: o.bump || 60 }, uFade: { value: 1 } },
 		extensions: { derivatives: true }
 	});

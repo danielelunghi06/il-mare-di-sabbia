@@ -24,8 +24,8 @@ const BN = Object.keys(BONES),
 	BI = Object.fromEntries(BN.map((n, i) => [n, i])),
 	BP = n => BONES[n].slice(1);
 // tinte del ragazzo: cappotto indaco contro l'arancio della sabbia, bordi ocra, lino grezzo
-const IND = [0.034, 0.046, 0.092],
-	IND2 = [0.013, 0.019, 0.044],
+const IND = [0.05, 0.069, 0.142],
+	IND2 = [0.02, 0.031, 0.069],
 	OCH = [0.36, 0.175, 0.06],
 	SUI = [0.038, 0.041, 0.052],
 	SUI2 = [0.022, 0.024, 0.031],
@@ -1151,7 +1151,7 @@ class Falde {
 			this.fresh = false;
 		}
 		const h = Math.min(dt, 0.04) / 2,
-			fl = 0.8 + 0.32 * ws,
+			fl = 0.25 + 0.34 * ws,
 			fq = 7 + 0.5 * ws;
 		for (let q = 0; q < 2; q++) {
 			for (let p = 0; p < 2; p++)
@@ -1164,12 +1164,12 @@ class Falde {
 							continue;
 						}
 						const u = i / (nr - 1),
-							st = 1 - Math.exp(-lerp(20, 1.6, Math.pow(u, 0.5)) * h),
+							st = 1 - Math.exp(-lerp(22, 2.4, Math.pow(u, 0.5)) * h),
 							nz = Math.sin(t * fq - i * 1.05 + j * 0.55 + p * 2.1) * fl * u,
 							d = dn[c][1];
 						for (let s = 0; s < 3; s++) {
 							const v = clamp((x[k + s] - o[k + s]) / h, -9, 9),
-								a = (s === 1 ? -7.6 : 0) + (w[s] - v) * 1.75 + (s === 0 ? d[0] : s === 2 ? d[2] : 0.3) * nz;
+								a = (s === 1 ? -9.8 : 0) + (w[s] - v) * 1.45 + (s === 0 ? d[0] : s === 2 ? d[2] : 0.3) * nz;
 							o[k + s] = x[k + s];
 							x[k + s] += (v * 0.995 + a * h) * h;
 							x[k + s] += (r[k + s] - x[k + s]) * st;
@@ -1217,7 +1217,7 @@ class Falde {
 						dy = x[k + 1] - r[k + 1],
 						dz = x[k + 2] - r[k + 2],
 						l = Math.hypot(dx, dy, dz),
-						m = 0.05 + 0.56 * Math.pow(i / (nr - 1), 1.15);
+						m = 0.04 + lerp(0.26, 0.58, sst(3, 11, wl)) * Math.pow(i / (nr - 1), 1.15); // da fermo si gonfia poco
 					if (l > m) {
 						const f = m / l;
 						x[k] = r[k] + dx * f;
@@ -1360,7 +1360,7 @@ function buildHero() {
 		hero.bones[n] = b;
 	}
 	o.updateMatrixWorld(true);
-	const sk = new THREE.SkinnedMesh(heroGeo(), natMat({ skin: true, bump: 420 }));
+	const sk = new THREE.SkinnedMesh(heroGeo(), natMat({ skin: true, bump: 420, hero: true }));
 	sk.bind(new THREE.Skeleton(BN.map(n => hero.bones[n])), new THREE.Matrix4());
 	sk.frustumCulled = false;
 	sk.userData.cast = true;
@@ -1406,7 +1406,7 @@ function buildHero() {
 	});
 	hero.coat = new Falde();
 	{
-		const m = (hero.coat.mesh = new THREE.Mesh(hero.coat.geo, natMat({ bump: 300 })));
+		const m = (hero.coat.mesh = new THREE.Mesh(hero.coat.geo, natMat({ bump: 300, hero: true })));
 		m.frustumCulled = false;
 		m.userData.cast = true;
 		world.scene.add(m);
@@ -1746,9 +1746,9 @@ function clothHero(dt, t) {
 			[bw('Rs'), bw('Ro', 0, 0.05), 0.08]
 		];
 	h.coat.step(dt, t, h.bones.pel.matrixWorld, [h.pos.x, h.pos.y, h.pos.z], caps, [
-		2.0 * g * k - v[0] * 0.75,
+		WIND[0] * 0.55 * g * k - v[0] * 0.75,
 		0.2 * Math.sin(t * 2.3) - clamp(v[1], -9, 9) * 0.6,
-		0.6 * g * k - v[2] * 0.75
+		WIND[2] * 0.55 * g * k - v[2] * 0.75
 	]);
 	const s = hero.sw,
 		on = hero.atk && hero.atk.type < 4 && hero.atk.t / hero.atk.dur > 0.16 && hero.atk.t / hero.atk.dur < 0.85,
