@@ -133,14 +133,17 @@ const aimAz = (az, el) => [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(a
 
 function poseHero(dt, t) {
   const h = hero, sp = Math.hypot(h.vel.x, h.vel.z), run = sst(3.2, 6.2, sp), mv = sst(.15, 1.6, sp); let k = 15, drop = 0;
-  h.boardK = damp(h.boardK, h.board ? 1 : 0, 12, dt); const breath = Math.sin(t * 1.7) * .02;
+  h.boardK = damp(h.boardK, h.board && !(ride.wipe > .25) ? 1 : 0, 12, dt); const breath = Math.sin(t * 1.7) * .02;
   setE('nec'); setE('hea', clamp(h.look || 0, -.4, .4)); setE('Lw'); setE('Rw');
   if (h.dead) { setE('pel', -.2); setE('che', .3); for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; setE(s + 'a', -.4, 0, x * .9); setE(s + 'f', -.6); setE(s + 't', -.5, 0, x * .2); setE(s + 's', 1.0); setE(s + 'o', .4); } k = 5; }
   else if (h.board) {
-    const c = h.ground ? .0 : .35, l = clamp(h.lean, -1, 1), cr = clamp(sp / 26, 0, 1); drop = .20 + .08 * cr + c * .12 + h.land * .16;
-    setE('pel', .18 + cr * .12, 0, 0); setE('che', .30 + cr * .18, .30, -.10); setE('nec', -.18, .45, 0); setE('hea', -.16, .62, 0);
-    const kn = .72 + cr * .25 + c * .5 + h.land * .5; for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; setE(s + 't', -kn - .18, 0, x * .40); setE(s + 's', kn * 1.75); setE(s + 'o', -kn * .75 + .02, 0, -x * .40); }
-    setD('La', [.85, -.10 + l * .35 + c * .5, .42]); setE('Lf', -.35); setD('Ra', [-.80, .10 - l * .35 + c * .5, .05]); setE('Rf', -.55);
+    const r = ride, tk = !!r.tk, c = tk ? 1 : h.ground ? 0 : .35, l = clamp(h.lean, -1.7, 1.7), cr = clamp(sp / 34, 0, 1), jc = r.jc, dr = r.drift; drop = .20 + .09 * cr + c * .16 + h.land * .18 + jc * .20 + (dr ? .12 : 0);
+    setE('pel', .18 + cr * .14 + c * .25 + jc * .22, 0, 0); setE('che', .30 + cr * .20 + c * .25 + jc * .18, .30, -.10); setE('nec', -.18, .45, 0); setE('hea', -.16 - jc * .15, .62, 0);
+    const kn = .72 + cr * .25 + c * .55 + h.land * .5 + jc * .55 + (dr ? .3 : 0); for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; setE(s + 't', -kn - .18, 0, x * .40); setE(s + 's', kn * 1.75); setE(s + 'o', -kn * .75 + .02, 0, -x * .40); }
+    setD('La', [.85, -.10 + l * .2 + c * .4 - jc * .5, .42]); setE('Lf', -.35); setD('Ra', [-.80, .10 + l * .2 + c * .4 + jc * .4, .05 - jc * .4]); setE('Rf', -.55);
+    if (dr) { if (l > 0) { setD('La', [.45, -.80, .42]); setE('Lf', -.05); setD('Ra', [-.75, .55, -.25]); } else { setD('La', [.60, -.62, -.62]); setE('Lf', -.05); setD('Ra', [-.55, .40, .70]); } setE('Rf', -.3); k = 11; }
+    if (tk) { setD('La', [.55, -.70, .35]); setE('Lf', -.4); setD('Ra', [-.70, .75, -.15]); setE('Rf', -.2); }
+    if (r.wipe > 0) { drop = .30; for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; setE(s + 'a', -1.1, 0, x * .5); setE(s + 'f', -1.2); setE(s + 't', -1.4, 0, x * .2); setE(s + 's', 1.7); } setE('che', .6); setE('hea', .4); }
   } else if (!h.ground) {
     const up = clamp(h.vel.y / 6, -1, 1); setE('pel', h.glide ? .95 : .10); setE('che', h.glide ? .10 : .12); setE('hea', h.glide ? -.8 : -.1);
     if (h.glide) { setE('Lt', .05, 0, .06); setE('Ls', .25); setE('Lo', .7); setE('Rt', .16, 0, -.06); setE('Rs', .45); setE('Ro', .7); setD('La', [.95, .02, .10]); setD('Ra', [-.95, .02, .10]); setE('Lf', -.1); setE('Rf', -.1); }
@@ -169,7 +172,7 @@ function poseHero(dt, t) {
   const f = 1 - Math.exp(-k * dt); for (const n of BN) h.bones[n].quaternion.slerp(h.T[n], f); h.drop = damp(h.drop || 0, drop, 18, dt); h.land = damp(h.land || 0, 0, 7, dt);
   // corpo, tavola, inclinazione sul pendio
   const b = h.boardK; h.obj.position.copy(h.pos); h.obj.rotation.set(0, h.yaw, 0); h.root.rotation.set(h.dead ? -1.35 * sst(0, .7, h.dead) : 0, -Math.PI / 2 * b, 0); h.bones.pel.position.y = .95 - h.drop + .075 * b; if (h.dead) h.root.position.y = .1; else h.root.position.y = 0;
-  const nl = _v.set(...(h.ground ? (h.surf ? h.surf.n : groundN(h.pos.x, h.pos.z, h.board ? .9 : .5)) : [0, 1, 0])); if (!h.board) nl.lerp(UP, .82).normalize(); nl.applyAxisAngle(UP, -h.yaw); _q.setFromUnitVectors(UP, nl); if (h.board) { _q2.setFromAxisAngle(_v2.set(0, 0, 1), -h.lean * .42); _q.multiply(_q2); if (!h.ground) { _q2.setFromAxisAngle(_v2.set(1, 0, 0), clamp(-h.vel.y * .03, -.35, .3)); _q.multiply(_q2); } } h.slope.slerp(_q, 1 - Math.exp(-11 * dt)); h.tilt.quaternion.copy(h.slope); h.boardM.visible = b > .04; h.boardM.scale.setScalar(Math.max(b, .05));
+  const nl = _v.set(...(h.ground ? (h.surf ? h.surf.n : groundN(h.pos.x, h.pos.z, h.board ? .9 : .5)) : [0, 1, 0])); if (!h.board) nl.lerp(UP, .82).normalize(); nl.applyAxisAngle(UP, -h.yaw); _q.setFromUnitVectors(UP, nl); if (h.board) { if (ride.wall) { const n = ride.wall.n, l = Math.hypot(n[0], n[2]) || 1; _v.set(n[0] / l * .90, .44, n[2] / l * .90).normalize().applyAxisAngle(UP, -h.yaw); _q.setFromUnitVectors(UP, _v); } _q2.setFromAxisAngle(_v2.set(0, 0, 1), h.lean * .42); _q.multiply(_q2); if (!h.ground && !ride.wall) { _q2.setFromAxisAngle(_v2.set(1, 0, 0), clamp(-h.vel.y * .03, -.35, .3)); _q.multiply(_q2); } } h.slope.slerp(_q, 1 - Math.exp(-11 * dt)); h.tilt.quaternion.copy(h.slope); h.tilt.position.set(0, 0, 0); if (h.board) { rideRot(_q2); _v2.copy(RPIV).applyQuaternion(_q2); h.tilt.position.copy(RPIV).sub(_v2).applyQuaternion(h.slope); h.tilt.quaternion.multiply(_q2); } h.boardM.visible = b > .04; h.boardM.scale.setScalar(Math.max(b, .05));
   h.wingK = damp(h.wingK, h.glide ? 1 : 0, 12, dt); h.wings.forEach((w, i) => { w.visible = h.wingK > .03; w.scale.setScalar(Math.max(h.wingK, .02)); w.rotation.set(-1.2, 0, (i ? -1 : 1) * (.05 + .04 * Math.sin(t * 9))); });
 }
 const bw = (n, x = 0, y = 0, z = 0) => { _v.set(x, y, z).applyMatrix4(hero.bones[n].matrixWorld); return [_v.x, _v.y, _v.z]; };
