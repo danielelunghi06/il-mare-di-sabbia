@@ -899,12 +899,14 @@ function buildShadows() {
 			c.old = shadowRT(2048, 2048);
 			c.f = 1;
 			c.T = 1;
+			c.part = 0; // la prossima fetta da rifare, 0 se non c'è nulla in sospeso
+			c.n = i > 1 ? 7 : 3;
 			U['uS' + i].value = c.old.depthTexture;
 			U['uS' + i + 'b'].value = c.rt.depthTexture;
 		} else U.uS0.value = c.rt.depthTexture;
 	});
 }
-function castShadow(renderer, c, i, p) {
+function aimShadow(c, p) {
 	const k = c.cam,
 		t = (2 * c.s) / 2048;
 	k.up.set(0, 1, 0);
@@ -921,22 +923,29 @@ function castShadow(renderer, c, i, p) {
 	k.position.set(...q);
 	k.updateMatrixWorld();
 	k.matrixWorldInverse.copy(k.matrixWorld).invert();
-	const sc = world.scene,
-		vis = sc.children.map(o => o.visible);
+	c.at = [...p];
+	c.sun = [...SUN];
+}
+// part: le carte lontane si rifanno a fette, una per fotogramma, cosi nessuno porta da solo tutto il peso
+function castShadow(renderer, c, i, rt, part = -1) {
+	const k = c.cam,
+		sc = world.scene,
+		vis = sc.children.map(o => o.visible),
+		ac = renderer.autoClear;
+	let j = 0;
 	for (const o of sc.children) {
 		const u = o.userData;
-		o.visible = u.st ? !u.near || i < 2 : i === 0 && o.visible && !!u.cast;
+		o.visible = u.st ? (!u.near || i < 2) && (part < 0 || j++ % c.n === part) : i === 0 && o.visible && !!u.cast;
 	}
 	sc.overrideMaterial = depthMat;
-	renderer.setRenderTarget(c.rt);
-	renderer.clear();
+	renderer.autoClear = false;
+	renderer.setRenderTarget(rt);
+	if (part < 1) renderer.clear();
 	const sk = i === 0 && hero.skin.visible;
 	hero.skin.visible = false;
 	renderer.render(sc, k);
 	if (i === 0) {
 		// chi ha le ossa e chi e disegnato a istanze vuole un materiale suo
-		const ac = renderer.autoClear;
-		renderer.autoClear = false;
 		for (const [f, m] of [
 			[o => sk && o === hero.skin, depthSk],
 			[o => o.userData.near > 0 && o.userData.inst, depthProp]
@@ -951,43 +960,53 @@ function castShadow(renderer, c, i, p) {
 			renderer.render(sc, k);
 			swap();
 		}
-		renderer.autoClear = ac;
 	}
+	renderer.autoClear = ac;
 	renderer.setRenderTarget(null);
 	sc.overrideMaterial = null;
 	sc.children.forEach((o, j) => (o.visible = vis[j]));
-	U['uM' + i + (i ? 'b' : '')].value.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse);
-	c.at = [...p];
-	c.sun = [...SUN];
 }
-let shN = 0,
-	shT = 0;
+let shT = 0;
 function shadows(renderer, h, force) {
-	// le carte lontane si rifanno di rado, e la nuova entra in dissolvenza sopra la vecchia
 	const p = [h.x, h.y, h.z],
 		[a, b, c] = casc,
-		dt = clamp(U.uT.value - shT, 0, 0.1);
+		dt = clamp(U.uT.value - shT, 0, 0.1),
+		use = (q, i) => U['uM' + i + (i ? 'b' : '')].value.multiplyMatrices(q.cam.projectionMatrix, q.cam.matrixWorldInverse),
+		start = (q, i, at, T) => {
+			aimShadow(q, at);
+			castShadow(renderer, q, i, force ? q.rt : q.old, force ? -1 : 0);
+			q.T = T;
+			q.part = force ? 0 : 1;
+			if (!force) return;
+			use(q, i);
+			q.f = 1;
+		};
 	shT = U.uT.value;
-	castShadow(renderer, a, 0, p);
-	casc.fresh = false; // vero nei fotogrammi in cui si rifa una carta lontana
-	shN++;
-	const renew = (q, i, at, T) => {
-		if (!force) {
+	aimShadow(a, p);
+	castShadow(renderer, a, 0, a.rt);
+	use(a, 0);
+	// le carte lontane si rifanno di rado, su quella vecchia che nessuno guarda; finita, entra in dissolvenza
+	for (const q of [b, c]) q.f = Math.min(1, q.f + dt / q.T);
+	const go = Math.hypot(p[0] - b.at[0], p[1] - b.at[1], p[2] - b.at[2]) > 24,
+		sun = (q, r) => dot(q.sun, SUN) < Math.cos(r),
+		i = b.part ? 1 : c.part ? 2 : 0;
+	if (i && !force) {
+		const q = casc[i];
+		castShadow(renderer, q, i, q.old, q.part);
+		q.part = (q.part + 1) % q.n;
+		if (!q.part) {
 			[q.old, q.rt] = [q.rt, q.old];
 			U['uS' + i].value = q.old.depthTexture;
 			U['uS' + i + 'b'].value = q.rt.depthTexture;
 			U['uM' + i].value.copy(U['uM' + i + 'b'].value);
+			use(q, i);
+			q.f = 0;
 		}
-		castShadow(renderer, q, i, at);
-		casc.fresh = true;
-		q.f = force ? 1 : 0;
-		q.T = T;
-	};
-	for (const q of [b, c]) q.f = Math.min(1, q.f + dt / q.T);
-	const go = Math.hypot(p[0] - b.at[0], p[1] - b.at[1], p[2] - b.at[2]) > 24,
-		sun = (q, r) => dot(q.sun, SUN) < Math.cos(r);
-	if (force || (b.f >= 1 && (go || sun(b, 0.008)) && shN % 2)) renew(b, 1, p, go ? 0.25 : 1.2);
-	if (force || (c.f >= 1 && sun(c, 0.014) && !(shN % 2))) renew(c, 2, [0, 0, 0], 2.2);
+	} else {
+		const near = b.f >= 1 && (go || sun(b, 0.008));
+		if (force || near) start(b, 1, p, go ? 0.25 : 1.2);
+		if (force || (!near && c.f >= 1 && sun(c, 0.014))) start(c, 2, [0, 0, 0], 2.2);
+	}
 	U.uSF.value.set(sst(0, 1, b.f), sst(0, 1, c.f));
 }
 

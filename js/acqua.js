@@ -103,7 +103,6 @@ function drawWater(R) {
 		Y = world.poolY,
 		p = cam.position,
 		u = water.u;
-	if (casc.fresh && u.uRK.value > 0) return; // questo fotogramma rifa gia un'ombra lontana: vale il riflesso di prima
 	u.uRK.value = 0;
 	// la seconda ripresa costa: si fa solo se lo specchio e in campo e abbastanza vicino da distinguere che cosa riflette
 	const far = Math.hypot(p.x - POOL[0], p.z - POOL[1]);
