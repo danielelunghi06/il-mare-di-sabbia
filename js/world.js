@@ -1,7 +1,7 @@
 // Il luogo: dune, montagne ai margini, cielo che gira tra giorno e notte, luna spezzata, porta ad anello, ombre, tracce, polvere.
 'use strict';
 
-const world = { scene: new THREE.Scene(), chunks: [], towers: [], lights: [], statics: [] };
+const world = { scene: new THREE.Scene(), chunks: [], towers: [], lights: [] };
 world.scene.matrixAutoUpdate = false;
 
 // ---------------------------------------------------------------- altezze
@@ -161,7 +161,7 @@ function accumula() {
 	for (const r of rockI) {
 		const T = r.t.T,
 			big = clamp(r.r / 12, 0.1, 1),
-			at = (o, y) => {
+			at = o => {
 				const lx = T[o] * r.s,
 					lz = T[o + 2] * r.s;
 				return [lx * r.c + lz * r.n + r.x, T[o + 1] * r.s + r.y, -lx * r.n + lz * r.c + r.z];

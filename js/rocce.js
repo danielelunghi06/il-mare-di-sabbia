@@ -150,7 +150,6 @@ function buildRocks(data) {
 			m.userData.near = r.k === 't5';
 			m.userData.cave = r.k === 'a'; // si specchia nell'acqua
 			world.scene.add(m);
-			world.statics.push(m);
 		}
 	}
 	// il fascio di luce che cade dal lucernario: serve solo dove l'aria (aria.js) non puo calcolarlo davvero

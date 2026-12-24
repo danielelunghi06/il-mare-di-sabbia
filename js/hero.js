@@ -258,7 +258,7 @@ function heroGeo() {
 		],
 		[0.125, 0.142, 0.12, 0.146, 0.15, 0.09, 0.056],
 		[0.098, 0.108, 0.092, 0.112, 0.1, 0.074, 0.056],
-		{ up: [0, 0, 1], n: 20, m: 20, col: (u, a) => (Math.abs(Math.sin(u * 46)) > 0.86 ? SUI2 : SUI), w: tw }
+		{ up: [0, 0, 1], n: 20, m: 20, col: u => (Math.abs(Math.sin(u * 46)) > 0.86 ? SUI2 : SUI), w: tw }
 	);
 	// cappotto senza maniche: aperto davanti, bordo ocra, bavero alto
 	const CP = [
@@ -545,8 +545,7 @@ function sleeveF() {
 		W = [-0.012, -0.24, 0.03],
 		at = u => mul(W, u),
 		T = nrm(W),
-		X = nrm(crs([0, 0, 1], T)),
-		Z = nrm(crs(T, X));
+		X = nrm(crs([0, 0, 1], T));
 	b.tube(at(0.14), at(0.82), 0.06, 0.046, 6, WHI, NOEM, 0.52);
 	b.tube(at(0.2), at(0.3), 0.064, 0.062, 6, INK, NOEM, 0.52);
 	const o = mad(at(0.48), [-1, 0, 0], 0.056);

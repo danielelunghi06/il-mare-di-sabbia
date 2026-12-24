@@ -407,11 +407,7 @@ function rideMove(h, dt, ctl, mv, wa, sf) {
 				game.shake(0.3);
 				flash('lines', 0.9, 260);
 			}
-	if (Math.max(Math.abs(h.pos.x), Math.abs(h.pos.z)) > EDGE - 12) {
-		h.pos.x = clamp(h.pos.x, -EDGE, EDGE);
-		h.pos.z = clamp(h.pos.z, -EDGE, EDGE);
-		if (game.on) hintEdge();
-	}
+	stayIn(h);
 	rideNear(h, sp, dt);
 	rideWakes(h, sp);
 
@@ -461,12 +457,7 @@ function rideMove(h, dt, ctl, mv, wa, sf) {
 		}
 	}
 	if (!h.ground) {
-		if (
-			h.vel.y > 0 &&
-			(bldCeil(h.pos.x, h.pos.y + 1, h.pos.y + 1.8 + h.vel.y * dt, h.pos.z) ||
-				rockRay([h.pos.x, h.pos.y + 1, h.pos.z], [h.pos.x, h.pos.y + 1.85 + h.vel.y * dt, h.pos.z]) < 1)
-		)
-			h.vel.y = 0;
+		bump(h, dt);
 		h.pos.y += h.vel.y * dt;
 		if (h.pos.y <= g1) rideLand(h, -h.vel.y, s1, sp, fx, fz);
 	}
@@ -1013,21 +1004,20 @@ lens.put = (x, y, s, l, k, a) => {
 lens.hit = (n, dx, dy) => {
 	// n quanta sabbia (0..1.3), dx dy il lato da cui arriva
 	if (!lens.on || !lens.g || game.title) return;
-	const asp = cam.aspect,
-		at = () => {
-			for (let i = 0; i < 12; i++) {
-				const D = Math.hypot(dx, dy);
-				let x = Math.random() * 2 - 1,
-					y = Math.random() * 2 - 1;
-				if (D > 0.1) {
-					x = clamp(x * 0.95 + dx * 0.55 * Math.random(), -1.05, 1.05);
-					y = clamp(y * 0.95 + dy * 0.75 * Math.random(), -1.05, 1.05);
-				}
-				const c = Math.max(Math.abs(x), Math.abs(y));
-				if (c > 0.52 + 0.2 * Math.random() || Math.random() < 0.1) return [x, y];
+	const at = () => {
+		for (let i = 0; i < 12; i++) {
+			const D = Math.hypot(dx, dy);
+			let x = Math.random() * 2 - 1,
+				y = Math.random() * 2 - 1;
+			if (D > 0.1) {
+				x = clamp(x * 0.95 + dx * 0.55 * Math.random(), -1.05, 1.05);
+				y = clamp(y * 0.95 + dy * 0.75 * Math.random(), -1.05, 1.05);
 			}
-			return [dx || 0.9, dy || -0.9];
-		};
+			const c = Math.max(Math.abs(x), Math.abs(y));
+			if (c > 0.52 + 0.2 * Math.random() || Math.random() < 0.1) return [x, y];
+		}
+		return [dx || 0.9, dy || -0.9];
+	};
 	for (let i = 0; i < 2 + n * 5; i++)
 		lens.put(
 			...at(),

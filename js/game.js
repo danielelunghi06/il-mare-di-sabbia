@@ -188,15 +188,15 @@ function say(s, d = 4) {
 	msgT = d;
 }
 function hintOnce(k, pc, tc, d = 5) {
+	// pc: testo per tastiera e mouse; tc: per lo schermo tattile, se diverso
 	if (game.hints[k]) return;
 	game.hints[k] = 1;
-	say(inp.touch ? tc : pc, d);
+	say((inp.touch && tc) || pc, d);
 }
 
 // ---------------------------------------------------------------- colpi
-game.shake = k => {
-	game.sh = Math.max(game.sh, matchMedia('(prefers-reduced-motion:reduce)').matches ? k * 0.2 : k);
-};
+const calmo = matchMedia('(prefers-reduced-motion:reduce)'); // chi ha chiesto meno movimento
+game.shake = k => (game.sh = Math.max(game.sh, calmo.matches ? k * 0.2 : k));
 const flash = (id, a, ms) => {
 	const e = $(id);
 	e.style.transition = 'none';
@@ -770,12 +770,7 @@ function moveHero(dt) {
 				h.pos.z += Math.cos(a) * k * 2;
 			}
 		}
-	const ex = Math.max(Math.abs(h.pos.x), Math.abs(h.pos.z));
-	if (ex > EDGE - 12) {
-		h.pos.x = clamp(h.pos.x, -EDGE, EDGE);
-		h.pos.z = clamp(h.pos.z, -EDGE, EDGE);
-		if (game.on) hintEdge();
-	}
+	stayIn(h);
 	const s1 = surfAt(h.pos.x, h.pos.y, h.pos.z, 0.65),
 		g1 = s1.y,
 		gv = (g1 - g) / Math.max(dt, 1e-4);
@@ -789,13 +784,7 @@ function moveHero(dt) {
 		h.vel.y = 0;
 		h.gv = lerp(h.gv || 0, gv, 0.5);
 	}
-	if (
-		!h.ground &&
-		h.vel.y > 0 &&
-		(bldCeil(h.pos.x, h.pos.y + 1, h.pos.y + 1.8 + h.vel.y * dt, h.pos.z) ||
-			rockRay([h.pos.x, h.pos.y + 1, h.pos.z], [h.pos.x, h.pos.y + 1.85 + h.vel.y * dt, h.pos.z]) < 1)
-	)
-		h.vel.y = 0;
+	if (!h.ground) bump(h, dt);
 	if (!h.ground) {
 		h.pos.y += h.vel.y * dt;
 		if (h.pos.y <= g1) {
@@ -815,13 +804,23 @@ function moveHero(dt) {
 		}
 	} else h.airT = 0;
 }
+function bump(h, dt) {
+	// testata contro un soffitto: si smette di salire
+	const { x, y, z } = h.pos,
+		up = 1.85 + h.vel.y * dt;
+	if (h.vel.y > 0 && (bldCeil(x, y + 1, y + up, z) || rockRay([x, y + 1, z], [x, y + up, z]) < 1)) h.vel.y = 0;
+}
 let edT = 0;
-const hintEdge = () => {
-	if (game.t - edT > 7) {
+function stayIn(h) {
+	// il bordo del mondo
+	if (Math.max(Math.abs(h.pos.x), Math.abs(h.pos.z)) <= EDGE - 12) return;
+	h.pos.x = clamp(h.pos.x, -EDGE, EDGE);
+	h.pos.z = clamp(h.pos.z, -EDGE, EDGE);
+	if (game.on && game.t - edT > 7) {
 		edT = game.t;
 		say('Oltre queste montagne, per ora, non si passa.', 3.5);
 	}
-};
+}
 
 // ---------------------------------------------------------------- studiare un innesto
 function stepStudy(dt) {
@@ -940,8 +939,7 @@ function dress() {
 	return up;
 }
 function openCard(k) {
-	const c = INN[k[0] === 'x' && k !== 'x' ? 'x' : k],
-		lv = hero.lv || 0,
+	const c = INN[k[0] === 'x' ? 'x' : k],
 		up = dress();
 	$('ct').textContent = c[0];
 	$('cd').textContent = c[1];
@@ -1391,7 +1389,7 @@ function stepCam(dt) {
 		if (n > gy && n < h.pos.y + 9) up = Math.max(up, (n - gy) / s);
 	}
 	y += up + C.dip;
-	const calm = game.still ?? (game.still = matchMedia('(prefers-reduced-motion:reduce)').matches),
+	const calm = calmo.matches,
 		rb = h.board && h.ground && !calm ? sst(22, 48, sp) * 0.016 : 0;
 	y += rb * (Math.sin(game.t * 61) + Math.sin(game.t * 37 + 1));
 	x += rb * 0.7 * Math.sin(game.t * 47 + 2);
@@ -1656,12 +1654,7 @@ function hints() {
 			6
 		);
 	if (h.indoor && items.some(i => i.b === h.indoor && i.t === 'nucleo' && !i.got))
-		hintOnce(
-			'nu',
-			"Da qualche parte qui dentro c'è un nucleo. Riaccende tutto il palazzo.",
-			"Da qualche parte qui dentro c'è un nucleo. Riaccende tutto il palazzo.",
-			6
-		);
+		hintOnce('nu', "Da qualche parte qui dentro c'è un nucleo. Riaccende tutto il palazzo.", '', 6);
 	if (h.board && ride.rideT > 9 && Math.hypot(h.vel.x, h.vel.z) > 12)
 		hintOnce(
 			'drf',
@@ -1685,9 +1678,8 @@ function hints() {
 				"L'innesto si accende: sta per colpire. Tocca schiva.",
 				4.5
 			);
-		if (f.st === 'wind' && f.mode === 'ring') hintOnce('rg', "L'onda si salta.", "L'onda si salta.", 3);
-		if (f.kind === 'aquila' && f.st === 'down')
-			hintOnce('eg', 'È a terra: colpiscila adesso.', 'È a terra: colpiscila adesso.', 3);
+		if (f.st === 'wind' && f.mode === 'ring') hintOnce('rg', "L'onda si salta.", '', 3);
+		if (f.kind === 'aquila' && f.st === 'down') hintOnce('eg', 'È a terra: colpiscila adesso.', '', 3);
 	}
 }
 const E = {};

@@ -256,7 +256,7 @@ class Bld {
 							);
 						else if (q < 0.72) {
 							// vetro rotto: resti irregolari in basso e uno che pende dall'alto
-							(this.r(), this.r());
+							(this.r(), this.r()); // due numeri del vecchio disegno: servono a non cambiare quelli che vengono dopo
 							const f = this.r2,
 								P = (x, y) => add(O, add(mul(d, x), [0, y, 0])),
 								w = v - u,
@@ -639,7 +639,6 @@ class Bld {
 			q.userData.st = true;
 			q.userData.near = near;
 			world.scene.add(q);
-			world.statics.push(q);
 			return q;
 		};
 		// luce del giorno dentro: forte vicino alle facciate, scarsa in fondo. Si calcola su una griglia di due metri
@@ -1174,8 +1173,7 @@ const FORMS = {
 					d = p(i + 1, j + 1),
 					e = p(i, j + 1),
 					T = b.E,
-					q = b.r(),
-					st = j > 5 ? 2 : 1;
+					q = b.r();
 				if (j < V - 1 && i % (j > 5 ? 4 : 2) === 0) T.beam(a, e, 0.8, 0.8, mul(STEEL, 1.3), i % 8 === 0 ? em(b.neon, 5) : NOEM);
 				if (!(j === 0 && door(i))) T.beam(a, c, j === 0 ? 1.6 : 0.55, j === 0 ? 1 : 0.55, b.col[1]);
 				if (j === 0) {
@@ -1353,7 +1351,6 @@ const FORMS = {
 						c = p(k + 1, i),
 						d = p(k + 1, i + 1),
 						e = p(k, i + 1),
-						side = i === 0 || i === 5 || i === 2 || i === 3,
 						topS = i === 1,
 						q = b.r();
 					b.E.beam(a, c, 0.7, 0.7, mul(STEEL, 1.2), i === 1 || i === 2 ? em(b.neon, k % 3 ? 0 : 7) : NOEM);
@@ -1468,8 +1465,7 @@ const FORMS = {
 			const y = k * fh,
 				o = { col: mul(CONC, 0.75 + 0.3 * b.r()) };
 			if (k > 0) {
-				const xr = k > g0 && k < g1 ? gx[0] : X,
-					dir = k % 2;
+				const xr = k > g0 && k < g1 ? gx[0] : X;
 				b.rect(-22 + 4.6, -Z, xr, lz[0], y, o);
 				b.rect(-X, -Z, -22 + 4.6, -4.6, y, o);
 				b.rect(-X, 0.2, -22 + 4.6, Z, y, o);
@@ -1537,10 +1533,7 @@ const FORMS = {
 			}
 		}
 		// il giardino nel vuoto
-		const G = (g0 + 0) * fh + fh;
 		for (const s of [-1, 1]) for (let k = g0 + 1; k < g1; k++) b.solid(gx[0], s * Z, gx[0], s * -Z * -0.2, k * fh, k * fh + fh);
-		const y = (g0 + 1) * fh - fh;
-		void G;
 		b.rect(gx[0], -Z, gx[1], Z, (g0 + 1) * fh - 0.01, { rim: b.neon, col: mul(TEAL, 1.2), ext: true });
 		b.drift(12.5, (g0 + 1) * fh, 0, 4.6, 1.5);
 		b.item('pezzo', 'molla', 12.5, (g0 + 1) * fh + 2.3, 0);
@@ -1623,8 +1616,7 @@ const FORMS = {
 			const A = p(i, V, D - 0.8, 0),
 				C = p(i + 1, V, D - 0.8, 0);
 			b.solid(A[0], A[2], C[0], C[2], Y, Y + 7);
-			const m = p(i + 0.5, V, 1, 0);
-			const r0 = (i / V) * TAU > 0 ? 7.6 : 7.6;
+			const r0 = 7.6;
 			b.deck(
 				[
 					[Math.cos((i / V) * TAU) * r0, Math.sin((i / V) * TAU) * r0],
@@ -1635,7 +1627,6 @@ const FORMS = {
 				Y,
 				{ col: mul(CONC, 0.7 + 0.25 * (i % 2)) }
 			);
-			void m;
 		}
 		for (let i = 0; i < 4; i++) {
 			const a = (i / 4) * TAU + 0.8;
@@ -1659,8 +1650,6 @@ const FORMS = {
 		b.I.tube(mad(c, k, 3.4), mad(c, k, 4.2), 1.25, 1.35, 10, YEL);
 		b.I.tube(mad(c, k, 4.1), mad(c, k, 4.25), 1.1, 1.1, 10, DARK, em(CYA, 6));
 		b.I.tube(mad(c, k, -3), mad(c, k, -2.4), 0.35, 0.5, 8, INK);
-		b.item('nucleo', 'n', 0, 1.6, 5.2);
-		b.its.pop();
 		b.item('nucleo', 'n', -14, Y + 1.2, 12);
 		b.item('pezzo', 'lama', 16, Y + 1.1, 9);
 		b.lamp(0, 5, 0, b.neon, 16, 1.6);
@@ -1895,10 +1884,10 @@ const FORMS = {
 				T.beam(a, c, 0.7, 0.5, b.col[1], i % 7 === 0 ? em(b.neon2, 6) : NOEM);
 			}
 		const end = b.spiral(r0, r1, 0, H, up, { n: S, a: 0.9, in: b.neon, col: mul(CONC, 1.0) });
-		for (let i = 0; i < S; i++) {
+		// il piano in cima lascia aperto l'ultimo tratto della rampa: altrimenti si sbatterebbe la testa prima di arrivare
+		for (let i = 0; i < S - 9; i++) {
 			const a = end + (i / S) * TAU,
-				c = end + ((i + 1) / S) * TAU,
-				q = i < S * 0.36 ? 20.5 : r0;
+				c = end + ((i + 1) / S) * TAU;
 			b.deck(
 				[
 					[Math.cos(a) * r0, Math.sin(a) * r0],
@@ -1909,9 +1898,7 @@ const FORMS = {
 				H + (i === 0 ? 0.02 : 0),
 				{ col: i % 2 ? mul(CONC, 0.8) : mul(CONC, 0.9) }
 			);
-			void q;
 		}
-		b.pl.slice(-Math.round(S * 0.72)).length;
 		// la colonna di luce nel pozzo
 		for (let k = 0; k < 9; k++) {
 			const y = 2 + k * 4.4;
@@ -2117,7 +2104,7 @@ const PEZZI = {
 	sole: ['Pietra calda', 'Non si è più raffreddata.']
 };
 function buildItems() {
-	const [a, b] = ROCKS,
+	const a = ROCKS[0],
 		h = (x, z, u) => [x, groundAt(x, z) + u, z];
 	items.push(
 		{ t: 'pezzo', id: 'luna', p: h(a.x - 92, a.z + 78, 1.3) },

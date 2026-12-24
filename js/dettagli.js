@@ -206,8 +206,6 @@ function boneGeo() {
 // rottami: pezzi di quello che e caduto dai palazzi
 function scrapGeo(k) {
 	const t = new Tech(),
-		X = [1, 0, 0],
-		Y = [0, 1, 0],
 		Z = [0, 0, 1];
 	if (k === 0) {
 		// lastra piegata con le costole

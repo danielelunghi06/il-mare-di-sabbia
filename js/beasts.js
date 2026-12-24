@@ -165,8 +165,7 @@ class Scorpion extends Beast {
 			back: d.imp !== 'dardo'
 		};
 		this.nat(this.trunk(), B, mt);
-		const zc = 0.62,
-			Y = o3(0, 0, 1);
+		const zc = 0.62;
 		const eye = new Tech();
 		for (const q of [-1, 1])
 			eye.tube(o3(0.4, q * 0.078, zc + 0.19), o3(0.415, q * 0.088, zc + 0.232), 0.034, 0.022, 6, [0.01, 0.01, 0.012]);
@@ -384,8 +383,7 @@ class Scorpion extends Beast {
 		});
 		b.ball(J[2], 0.115, { col: bark(LT, 0.9) });
 		const c = J[2],
-			d = J[3],
-			e = J[4];
+			d = J[3];
 		if (mech) {
 			const t = new Tech(),
 				dd = nrm(sub(d, c)),
@@ -729,9 +727,7 @@ class Scorpion extends Beast {
 			S = this.s,
 			alive = !this.dead && this.stun <= 0;
 		let tail = 0,
-			claw = 0,
-			lunge = 0,
-			low = 0;
+			claw = 0;
 		const heavy = this.imp === 'morsa' || this.imp === 'x3',
 			ranged = this.imp === 'dardo' || this.imp === 'x3';
 		if (alive) {
@@ -1766,7 +1762,7 @@ class Eagle extends Beast {
 		}
 		return b.geometry();
 	}
-	talon(s) {
+	talon() {
 		const b = new Nat();
 		b.loft(
 			[
