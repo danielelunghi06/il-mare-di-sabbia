@@ -1,0 +1,4 @@
+()=>{const H=a=>{let h=2166136261;const u=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);for(let i=0;i<u.length;i+=u.length>4e6?7:1){h^=u[i];h=Math.imul(h,16777619);}return (h>>>0).toString(36);};
+ const o=[];let n=0;world.scene.traverse(m=>{if(!m.geometry||m.geometry===dust.geo)return;const A=m.geometry.attributes;let s='';for(const k of Object.keys(A).sort())if(!A[k].isInterleavedBufferAttribute)s+=k+H(A[k].array);if(m.geometry.index)s+='i'+H(m.geometry.index.array);n++;const p=m.position;o.push(s+'@'+[p.x,p.y,p.z].map(v=>v.toFixed(2)));});
+ const pl=blds.map(b=>H(new Float32Array(b.pl.flatMap(q=>[q.a,q.b,q.c,...q.P.flat()])))+H(new Float32Array(b.wl.flat()))+H(new Float32Array(b.cy.flat())));
+ let t=0;for(const s of o)for(let i=0;i<s.length;i++)t=(Math.imul(t,31)+s.charCodeAt(i))|0;return JSON.stringify({oggetti:n,forme:t>>>0,piani:pl.join('.'),terreno:H(HM),carta:H(GA),cose:items.map(i=>i.key+i.p.map(v=>v.toFixed(2))).join(' ')});}
