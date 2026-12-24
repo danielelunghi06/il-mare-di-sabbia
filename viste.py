@@ -67,7 +67,7 @@ ALTRE = {
     'piccolo': "ora(clock.day*.6);foot(60,140,2.2);sim(20);camS.pitch=.35;sim(1)",
 }
 for _i in range(24):
-    ALTRE['caso%d' % _i] = "const r=rng(%d);let x,z;do{x=(r()-.5)*1440;z=(r()-.5)*1440;}while(!propFree(x,groundAt(x,z),z));ora((clock.day+clock.night)*r());foot(x,z,r()*TAU);sim(20)" % (900 + _i * 17)
+    ALTRE['caso%d' % _i] = "const r=rng(%d);let x,z;do{x=(r()-.5)*1440;z=(r()-.5)*1440;}while(!propFree(x,groundAt(x,z),z)||(window.rockIn||(()=>0))(x,groundAt(x,z)+1,z));ora((clock.day+clock.night)*r());foot(x,z,r()*TAU);sim(20)" % (900 + _i * 17)
 PRE = '''()=>{ game.title=false;game.on=true;$('title').hidden=true;game.calm=true;clock.run=false;
  window.sim=n=>{for(let i=0;i<n;i++){tick(1/60);drawTrail(R,hero.pos);}};
  window.foot=(x,z,d,y)=>{if(arm.on){armClose();game.paused=false;game.title=false;game.on=true;}setBoard(false);hero.pos.set(x,y??groundAt(x,z),z);hero.vel.set(0,0,0);hero.yaw=hero.dir=d;camS.yaw=d;camS.pitch=.12;camS.init=false;hero.ground=true;hero.hp=100;hero.coat.fresh=true;inp.mx=0;inp.my=0;inp.lookT=game.t+99;};
@@ -97,11 +97,14 @@ with sync_playwright() as p:
     g.set_default_timeout(400000)
     g.evaluate(PRE)
     if os.environ.get('DPR'): g.evaluate('()=>{dpr=%s;size();}' % os.environ['DPR'])
+    if os.environ.get('RISERVA'): g.evaluate('()=>{air.ok=false;size();}')
     if os.environ.get('MEDIA'): g.evaluate('()=>{setGfx(false);dpr=1;size();}')
     if NOMI == ['altre']: NOMI = [k for k in ALTRE if not k.startswith('caso')]
     if NOMI == ['tutte']: NOMI = list(VISTE) + [k for k in ALTRE if not k.startswith('caso')]
     for n in NOMI or VISTE:
-        d = g.evaluate('()=>{' + {**VISTE, **ALTRE}[n] + ';return shot();}')
+        z = os.environ.get('ZOOM')  # ZOOM=x,y,campo : inquadra da vicino il punto x,y della foto intera (per esempio 220,190,14)
+        z = 'window.camera=()=>{const [x,y,f]=[%s],v=new THREE.Vector3(x/590-1,1-y/410,.5).unproject(cam);cam.fov=f;cam.updateProjectionMatrix();cam.lookAt(v);cam.updateMatrixWorld();};' % z if z else ''
+        d = g.evaluate('()=>{' + {**VISTE, **ALTRE}[n] + ';' + z + 'return shot();}')
         open(os.path.join(FOTO, n + '.jpg'), 'wb').write(base64.b64decode(d.split(',')[1]))
         print(n, *g.evaluate('()=>peso()'), *([g.evaluate('()=>{const gl=R.getContext(),b=new Uint8Array(4),t=()=>{draw();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);};t();const a=performance.now();t();t();return Math.round((performance.now()-a)/2);}'), 'ms'] if os.environ.get('TEMPI') else []))
         if g.evaluate('()=>{const s=window.spegni;window.spegni=0;return !!s;}'): g.evaluate('()=>{for(const t of world.towers){t.pow=t.powG=0;t.goal=0;t.mesh.material.uniforms.uPow.value=0;t.mesh.material.uniforms.uCol.value=0;}}')

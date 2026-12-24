@@ -149,7 +149,46 @@ def uscita(br):
 def lunga(br):
     "mezz'ora di gioco continuo"
     r = partita(br, seed=31, minuti=30); return r
-TUTTE = {k: v for k, v in list(globals().items()) if callable(v) and getattr(v, '__doc__', None) and k in ('contesto', 'contesto_mai', 'salvataggi', 'memoria_bloccata', 'morte', 'riavvio', 'timer', 'dita', 'confini', 'incastri', 'rampe', 'lenti', 'file', 'audio', 'rotazione', 'aquila', 'uscita', 'lunga')}
+SALITE = r'''(tav)=>{begin();game.calm=true;if(game.poi)game.poi.length=0;const out=[];let n=0;
+      for(const b of blds){const R=b.pl.filter(s=>Math.hypot(s.a,s.b)>.15).map(s=>{const l=Math.hypot(s.a,s.b),d=[s.a/l,s.b/l],c=s.P.reduce((a,p)=>[a[0]+p[0]/s.P.length,a[1]+p[1]/s.P.length],[0,0]);let hi=-1e9,lo=1e9;for(const p of s.P){const t=(p[0]-c[0])*d[0]+(p[1]-c[1])*d[1];hi=Math.max(hi,t);lo=Math.min(lo,t);}const at=t=>[c[0]+d[0]*t,c[1]+d[1]*t],y=q=>s.a*q[0]+s.b*q[1]+s.c;return {c,d,A:at(lo),B:at(hi),ya:y(at(lo)),yb:y(at(hi)),d0:d};});
+       const cat=[];for(const r of R){const q=cat[cat.length-1],l=q&&q[q.length-1];if(l&&Math.hypot(l.B[0]-r.A[0],l.B[1]-r.A[1])<1.6&&Math.abs(l.yb-r.ya)<.7)q.push(r);else cat.push([r]);}
+       cat.forEach((C,i)=>{const f=C[0],e=C[C.length-1];if(e.yb-f.ya<1.2)return;n++;const st=[f.A[0]+f.d[0]*.5,f.A[1]+f.d[1]*.5];const T=C.length>1?[...C.map(r=>r.c),[e.B[0]+e.d[0]*.9,e.B[1]+e.d[1]*.9]]:[f.c,[f.B[0]+f.d[0]*.9,f.B[1]+f.d[1]*.9]];
+         const w=b.W(st[0],f.ya+.4,st[1]);foot(w[0],w[2],0,w[1]);hero.pos.y=surfAt(w[0],w[1]+.3,w[2],.6).y;if(tav)setBoard(true);let k=0,m=-9,cad=0;for(let j=0;j<120+C.length*40+240&&k<T.length;j++){const g=b.W(T[k][0],hero.pos.y-b.y,T[k][1]);camS.yaw=Math.atan2(g[0]-hero.pos.x,g[2]-hero.pos.z);inp.lookT=game.t;inp.mx=0;inp.my=1;tick(1/60);if(ride.wipe>0)cad=1;const L=b.L(hero.pos.x,hero.pos.y,hero.pos.z);m=Math.max(m,L[1]);if(Math.hypot(L[0]-T[k][0],L[2]-T[k][1])<.9)k++;}
+         setBoard(false);if(m<e.yb-.45||cad)out.push(b.d.f+' '+i+(C.length>1?' chiocciola di '+C.length:'')+' arriva a '+m.toFixed(1)+' su '+e.yb.toFixed(1)+(cad?' cade':''));});}
+      return [n,out];}'''
+def salite(br):
+    "tutte le rampe si salgono a piedi fino in cima"
+    g = Pagina(br); n, o = g.p.evaluate(SALITE, False); assert not o, f'{len(o)} su {n}: ' + '; '.join(o[:12]); g.chiudi(); return f'{n} rampe'
+def salite_tavola(br):
+    "le rampe in tavola: si contano le cadute, da confrontare con la versione vecchia"
+    g = Pagina(br); n, o = g.p.evaluate(SALITE, True); g.chiudi(); return f'{len(o)} difficili su {n}: ' + '; '.join(o[:6])
+def armeria_morto(br):
+    "morte, pausa, armeria e ritorno; armeria con l'ascensore in corsa"
+    g = Pagina(br); r = g.js('''()=>{go();const o=[];foot(60,560,2);hero.hp=1;hero.inv=0;game.hurtHero(50,1);sim(30);pause(true);armOpen('menu');sim(300);armClose();pause(false);sim(300);if(hero.dead||hero.hp!==hero.max)o.push('resta morto '+hero.dead);const P=hero.pos.clone();inp.my=1;sim(60);inp.my=0;if(hero.pos.distanceTo(P)<2)o.push('non si muove');
+      const b=blds.find(q=>q.li.length),l=b.li[0];b.tw.pow=b.tw.powG=1;const w=b.W(l.x,l.y0,l.z);foot(w[0],w[2],0,w[1]+.05);for(let i=0;i<400&&!(l.go&&l.y>l.y0+6);i++)tick(1/60);const y=l.y,h=hero.pos.y;if(!l.go)o.push('ascensore fermo');pause(true);armOpen('menu');sim(200);armClose();if(Math.abs(l.y-y)>.6)o.push('l ascensore va da solo di '+(l.y-y).toFixed(1));pause(false);sim(5);if(hero.pos.y<h-1)o.push('cade nel pozzo');return o;}''')
+    assert not r, r; g.pulito(); g.chiudi()
+def contesto_carico(br):
+    "la scheda grafica sparisce mentre il gioco carica"
+    c = br.new_context(viewport={'width': 500, 'height': 400}); p = c.new_page(); log = []; p.on('pageerror', lambda e: log.append(str(e)[:200]))
+    p.add_init_script('''window.__T=1;const G=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){const g=G.call(this,t,...a);if(/webgl/.test(t)&&this.id==='c'&&!window.gl0){window.gl0=g;if(!sessionStorage.getItem('gia')){sessionStorage.setItem('gia',1);const E=g.getExtension('WEBGL_lose_context');const b=setInterval(()=>{const l=document.querySelector('#load i');if(l&&+l.style.transform.slice(7,-1)>.45){clearInterval(b);E.loseContext();setTimeout(()=>E.restoreContext(),300);}},5);}}return g;};''')
+    p.goto(URL); t = time.time(); ok = None
+    while time.time() - t < 60:
+        p.wait_for_timeout(1000)
+        try: ok = p.evaluate("()=>window.ready===1?{cielo:world.dome.visible,nascosti:world.scene.children.filter(o=>!o.visible).length,prove:sessionStorage.getItem('gia')}:null")
+        except Exception: ok = None
+        if ok: break
+    assert ok and ok['cielo'], f'cielo spento o avvio bloccato: {ok} {log[:2]}'; c.close(); return json.dumps(ok)
+def conferma(br):
+    "ricomincia da capo chiede conferma"
+    g = Pagina(br); r = g.js('''()=>{go();game.done.push('dardo');save();pause(true);const o=[];$('rst').click();if(!localStorage.getItem(KEY))o.push('cancella al primo tocco');if(!/Sicuro/.test($('rst').textContent))o.push('non chiede');$('rst').click();if(game.done.length)o.push('non ricomincia');if(/Sicuro/.test($('rst').textContent))o.push('testo rimasto');return o;}'''); assert not r, r; g.chiudi()
+def matita(br):
+    "la Apple Pencil vale come un dito"
+    g = Pagina(br, touch=True); r = g.js('''()=>{go();setTouch(true);const c=$('c'),P=(t,x,y)=>c.dispatchEvent(new PointerEvent(t,{pointerId:21,pointerType:'pen',clientX:x,clientY:y,bubbles:true,cancelable:true}));P('pointerdown',100,200);P('pointermove',100,150);const o=[];if(!inp.touch)o.push('i pulsanti spariscono');if(!(inp.my>.5))o.push('non cammina');P('pointerup',100,150);if(inp.my)o.push('resta premuto');return o;}'''); assert not r, r; g.chiudi()
+def trenta(br):
+    "risparmio energetico: 30 fotogrammi fissi non devono rovinare la nitidezza; un dispositivo davvero lento invece deve scendere"
+    g = Pagina(br); r = g.js('''()=>{const vai=(ms,n)=>{dpr=1.5;fit.want=0;fit.cap=9;fit.from=null;fit.lock=0;game.slow=false;game.q=1;const s=[];for(let i=0;i<n;i++){game.t+=2;adapt(ms(dpr));if(fit.want){dpr=fit.want;fit.want=0;}s.push(+dpr.toFixed(2));}return [dpr,!!game.slow,s];};const a=vai(()=>33.3,30),b=vai(d=>8+16*d*d,30),c=vai(d=>12*d*d,40);return {fermo30:a,lento:b,veloce:c};}''')
+    assert r['fermo30'][0] == 1.5 and not r['fermo30'][1], 'a 30 fissi: ' + str(r['fermo30']); assert r['lento'][0] < 1.1, 'lento: ' + str(r['lento']); g.chiudi(); return str(r['fermo30'][2][:6]) + ' ' + str(r['lento'][2][:6])
+TUTTE = {k: v for k, v in list(globals().items()) if callable(v) and getattr(v, '__doc__', None) and k in ('contesto', 'contesto_mai', 'salvataggi', 'memoria_bloccata', 'morte', 'riavvio', 'timer', 'dita', 'confini', 'incastri', 'rampe', 'lenti', 'file', 'audio', 'rotazione', 'aquila', 'uscita', 'lunga', 'salite', 'salite_tavola', 'armeria_morto', 'contesto_carico', 'conferma', 'matita', 'trenta')}
 with sync_playwright() as p:
     br = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS); male = 0
     for n in NOMI or TUTTE:
