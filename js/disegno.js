@@ -74,7 +74,8 @@ void main(){
  vec3 nc=mix(mix(nsh,nli,l1),nhi,l2);cel=mix(cel,nc,uNight);
  vec3 pn_=mix(N*vec3(.082,.122,.262)*dir*sk+vec3(.003,.006,.016),N*vec3(.42,.56,.88),l1)+vec3(.035,.06,.09)*l2;pn_=mix(pn_,mix(nsh*.8,lc*.42,l1),.26);paper=mix(paper,pn_,uNight);
  // ---- vetro: riflette il cielo a strisce, come lo si disegna
- if(M==5&&uDet>0.){vec3 R=reflect(-V,n);vec3 sky=mix(fogc(R),uAmbS*.75+uAmbA*.4,smoothstep(.0,.45,R.y))*mix(1.,.55,step(R.y,0.));float fr=.20+.62*pow(1.-max(dot(n,V),0.),2.5);
+ if(M==5&&uDet>0.){vec3 R=reflect(-V,n);float az=atan(R.x,R.z),hz=.006+.050*nS(vec2(az*2.6+9.,1.5)).r+.016*nS(vec2(az*9.+40.,5.5)).g; // l'orizzonte riflesso e un profilo di dune
+  vec3 sky=mix(fogc(R),uAmbS*.75+uAmbA*.4,smoothstep(.0,.45,R.y));sky=mix(sky,nal(vec3(.50,.335,.205))*(uSunC*max(uSun.y,0.)*.60+uAmbA*.55)+fogc(R)*.20,smoothstep(.003,-.003,R.y-hz));float fr=.20+.62*pow(1.-max(dot(n,V),0.),2.5);
   float dg=fract((su.x*.8+su.y*1.3)*.21+hs*7.),st=step(.52,dg)*step(dg,.70)+step(.78,dg)*step(dg,.82);vec3 gl=sky*(fr+st*.30)*mix(1.,.55,uIn);cel=mix(cel,cel*.55+gl,1.-uIn*.5);paper=mix(paper,paper*.8+gl*vec3(.92,.96,1.),1.-uIn*.5);}
  float h=clamp((vW.y-uBase)/(uTop-uBase),0.,1.);float kn=uCol>=.999?1.:uCol<=.001?0.:1.-smoothstep(uCol*1.15-.10,uCol*1.15,h+.03*sin(vW.x*.9+vW.z*.7));
  // ---- tratteggio in ombra
