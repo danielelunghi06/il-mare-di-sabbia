@@ -2,7 +2,7 @@
 
 Gioco d'azione ed esplorazione in terza persona, in un deserto con giorno e notte. La natura è realistica, la tecnologia è disegnata come in un anime cyberpunk. Si gioca nel browser, da tablet, computer e telefono.
 
-Versione attuale: terza beta. La tavola è stata rifatta: derapata con scatto, salto caricato, acrobazie, corsa sui muri, telecamera bassa, sabbia sulla visuale.
+Versione attuale: quarta beta. Protagonista ridisegnato (cappotto indaco, manica meccanica, anello sulla schiena con un segmento per ogni innesto capito), palazzi che non lampeggiano più, armeria con sei armi in due forme e sette anime da combinare. In armeria le armi si guardano soltanto: in combattimento si usa ancora la lama di partenza.
 
 ## Provarlo sul proprio computer
 

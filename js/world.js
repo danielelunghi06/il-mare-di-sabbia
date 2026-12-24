@@ -194,16 +194,18 @@ const depthMat = new THREE.ShaderMaterial({ vertexShader: 'void main(){gl_Positi
 const depthSk = new THREE.ShaderMaterial({ vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvoid main(){\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\ngl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}', side: THREE.DoubleSide, skinning: true });
 function shadowRT(w, h) { const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); rt.depthTexture.minFilter = rt.depthTexture.magFilter = THREE.NearestFilter; return rt; }
 const casc = [{ s: 22, d: 420, f: 900 }, { s: 125, d: 700, f: 1500 }, { s: 960, d: 1500, f: 3200 }].map(c => ({ ...c, cam: new THREE.OrthographicCamera(-c.s, c.s, c.s, -c.s, 1, c.f), at: [1e9, 0, 0], sun: [0, 0, 0] }));
-function buildShadows() { casc.forEach((c, i) => { c.rt = shadowRT(2048, 2048); U['uS' + i].value = c.rt.depthTexture; }); }
+function buildShadows() { casc.forEach((c, i) => { c.rt = shadowRT(2048, 2048); if (i) { c.old = shadowRT(2048, 2048); c.f = 1; c.T = 1; U['uS' + i].value = c.old.depthTexture; U['uS' + i + 'b'].value = c.rt.depthTexture; } else U.uS0.value = c.rt.depthTexture; }); }
 function castShadow(renderer, c, i, p) {
   const k = c.cam, t = 2 * c.s / 2048; k.up.set(0, 1, 0); k.position.set(SUN[0], SUN[1], SUN[2]); k.lookAt(0, 0, 0); k.updateMatrixWorld(); const m = k.matrixWorld.elements, X = [m[0], m[1], m[2]], Y = [m[4], m[5], m[6]], Z = [m[8], m[9], m[10]], a = Math.round(dot(p, X) / t) * t, b = Math.round(dot(p, Y) / t) * t, q = add(add(mul(X, a), mul(Y, b)), mul(Z, dot(p, Z) + c.d)); k.position.set(...q); k.updateMatrixWorld(); k.matrixWorldInverse.copy(k.matrixWorld).invert();
   const sc = world.scene, vis = sc.children.map(o => o.visible); for (const o of sc.children) { const u = o.userData; o.visible = u.st ? (!u.near || i < 2) : (i === 0 && o.visible && !!u.cast); }
   sc.overrideMaterial = depthMat; renderer.setRenderTarget(c.rt); renderer.clear(); const sk = i === 0 && hero.skin.visible; hero.skin.visible = false; renderer.render(sc, k); if (sk) { for (const o of sc.children) o.visible = o === hero.skin; sc.overrideMaterial = depthSk; const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(sc, k); renderer.autoClear = ac; } renderer.setRenderTarget(null); sc.overrideMaterial = null; sc.children.forEach((o, j) => o.visible = vis[j]);
-  U['uM' + i].value.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); c.at = [...p]; c.sun = [...SUN];
+  U['uM' + i + (i ? 'b' : '')].value.multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse); c.at = [...p]; c.sun = [...SUN];
 }
-let shN = 0; function shadows(renderer, h, force) {
-  const p = [h.x, h.y, h.z], [a, b, c] = casc, mv = (q, x) => Math.hypot(p[0] - q.at[0], p[1] - q.at[1], p[2] - q.at[2]) > x || dot(q.sun, SUN) < Math.cos(.0045); castShadow(renderer, a, 0, p); shN++;
-  if (force || (mv(b, 24) && shN % 2)) castShadow(renderer, b, 1, p); if (force || (dot(c.sun, SUN) < Math.cos(.012) && !(shN % 2))) castShadow(renderer, c, 2, [0, 0, 0]);
+let shN = 0, shT = 0; function shadows(renderer, h, force) { // le carte lontane si rifanno di rado, e la nuova entra in dissolvenza sopra la vecchia
+  const p = [h.x, h.y, h.z], [a, b, c] = casc, dt = clamp(U.uT.value - shT, 0, .1); shT = U.uT.value; castShadow(renderer, a, 0, p); shN++;
+  const renew = (q, i, at, T) => { if (!force) { [q.old, q.rt] = [q.rt, q.old]; U['uS' + i].value = q.old.depthTexture; U['uS' + i + 'b'].value = q.rt.depthTexture; U['uM' + i].value.copy(U['uM' + i + 'b'].value); } castShadow(renderer, q, i, at); q.f = force ? 1 : 0; q.T = T; };
+  for (const q of [b, c]) q.f = Math.min(1, q.f + dt / q.T); const go = Math.hypot(p[0] - b.at[0], p[1] - b.at[1], p[2] - b.at[2]) > 24, sun = (q, r) => dot(q.sun, SUN) < Math.cos(r);
+  if (force || (b.f >= 1 && (go || sun(b, .008)) && shN % 2)) renew(b, 1, p, go ? .25 : 1.2); if (force || (c.f >= 1 && sun(c, .014) && !(shN % 2))) renew(c, 2, [0, 0, 0], 2.2); U.uSF.value.set(sst(0, 1, b.f), sst(0, 1, c.f));
 }
 
 // ---------------------------------------------------------------- tracce sulla sabbia (mappa che scorre col ragazzo)

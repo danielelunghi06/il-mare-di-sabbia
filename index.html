@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Il mare di sabbia</title>
-<meta name="description" content="Gioco d'azione ed esplorazione in terza persona in un deserto con giorno e notte. Un ragazzo a piedi o su una tavola entra in undici palazzi di forme diverse, riaccende i loro nuclei, sale con gli ascensori, attraversa una gola con una sala scavata nella roccia e affronta animali con innesti robotici. Natura realistica, tecnologia disegnata come in un anime cyberpunk. Open world, avventura 3D per tablet, computer e telefono.">
+<meta name="description" content="Gioco d'azione ed esplorazione in terza persona in un deserto con giorno e notte. Un ragazzo con una manica meccanica, a piedi o su una tavola, entra in undici palazzi di forme diverse, riaccende i loro nuclei, sale con gli ascensori, attraversa una gola con una sala scavata nella roccia e affronta animali con innesti robotici. Nell'armeria si vedono e si combinano sei armi cibernetiche. Natura realistica, tecnologia disegnata come in un anime cyberpunk. Open world, avventura 3D per tablet, computer e telefono.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta property="og:title" content="Il mare di sabbia">
 <meta property="og:type" content="website">
@@ -121,25 +121,52 @@ body.tc #pad{display:block}body.pc #keys{display:flex}
   <h1>Il mare di sabbia</h1>
   <p id="sub">Prima zona. La città non risponde più a nessuno. Tu sei l'unico che si ferma a capirla.</p>
   <div id="load" role="progressbar" aria-label="Preparo il deserto"><i></i></div>
-  <div id="go" class="row" hidden><button id="play" class="btn">Gioca</button><button id="anew" class="btn w" hidden>Ricomincia da capo</button></div>
+  <div id="go" class="row" hidden><button id="play" class="btn">Gioca</button><button id="toarm" class="btn w">Armeria</button><button id="anew" class="btn w" hidden>Ricomincia da capo</button></div>
   <div class="how pan" id="how"></div>
 </div></main>
 <section id="card" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="ct"><div class="in"><canvas id="sk" width="380" height="380" aria-hidden="true"></canvas><div><h2 id="ct"></h2><p id="cd"></p><p id="cu" class="use"></p></div></div><button id="cok" class="btn">Fatto mio</button></div></section>
-<section id="menu" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="mt"><h2 id="mt">Pausa</h2><div class="how" id="how2" style="padding:0;margin-top:12px"></div><p id="cnt2" style="margin:12px 0 0;font-weight:600"></p><div class="row"><button id="res" class="btn">Riprendi</button><button id="ora" class="btn w">Passa alla notte</button><button id="sab" class="btn w">Sabbia sulla visuale: sì</button><button id="rst" class="btn w">Ricomincia da capo</button></div></div></section>
+<section id="menu" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="mt"><h2 id="mt">Pausa</h2><div class="how" id="how2" style="padding:0;margin-top:12px"></div><p id="cnt2" style="margin:12px 0 0;font-weight:600"></p><div class="row"><button id="res" class="btn">Riprendi</button><button id="toarm2" class="btn w">Armeria</button><button id="ora" class="btn w">Passa alla notte</button><button id="sab" class="btn w">Sabbia sulla visuale: sì</button><button id="rst" class="btn w">Ricomincia da capo</button></div></div></section>
 <section id="end" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="et"><h2 id="et">La porta è aperta</h2><p id="es"></p><p>Di là c'è la prossima zona, ancora da costruire.</p><div class="row"><button id="stay" class="btn">Resta a esplorare</button><button id="again" class="btn w">Ricomincia da capo</button></div></div></section>
+<style>
+#arm{position:fixed;inset:0;pointer-events:none}
+#atxt{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));width:min(350px,38vw);padding:16px 18px;background:rgba(11,13,20,.72);border-left:5px solid var(--yel)}
+#atxt h2{margin:0;font-size:clamp(28px,3.4vw,42px);line-height:1;color:#fff}
+#at{margin:0 0 6px;font-weight:600;font-size:15px;color:var(--yel)}
+#ad{margin:10px 0 0;font-size:16px;line-height:1.4}
+#au{margin:12px 0 0;font-size:16px;line-height:1.4;font-weight:600;color:#fff}
+#au b{display:block;color:var(--c);font-weight:700}#au b+b,#au b~b{margin-top:8px}
+#ag{margin:12px 0 0;font-size:14px;opacity:.75}
+#abot{position:absolute;left:0;right:0;bottom:0;padding:12px max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));display:grid;gap:8px;background:linear-gradient(transparent,rgba(11,13,20,.82) 34%)}
+#aact{display:flex;gap:12px;justify-content:center;pointer-events:auto;justify-self:center}
+#aact .btn{white-space:nowrap;min-height:46px;padding:0 18px;font-size:16px}
+.arow{display:flex;gap:6px;overflow-x:auto;pointer-events:auto;touch-action:pan-x;scrollbar-width:none;padding:3px;margin:0 auto;max-width:100%}
+.arow::-webkit-scrollbar{display:none}
+.arow button{flex:none;display:flex;align-items:center;gap:6px;min-height:46px;padding:0 10px 0 7px;background:rgba(11,13,20,.8);border:2px solid rgba(239,230,210,.35);font-weight:600;font-size:15px;touch-action:pan-x}
+.arow button[aria-pressed=true]{background:var(--pap);color:var(--ink);border-color:var(--pap)}
+.arow svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.arow b{flex:none;align-self:center;width:52px;color:var(--yel);font-size:15px}
+.arow i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);margin-left:3px}
+@media (max-aspect-ratio:9/10){#atxt{width:auto;right:max(18px,env(safe-area-inset-right));padding:12px 14px}#ad{margin-top:6px;font-size:15px}#au{margin-top:8px;font-size:15px}#ag{margin-top:6px}#aact{gap:8px}#aact .btn{padding:0 12px;font-size:15px}}
+@media (max-height:480px){#atxt{padding:10px 12px;width:min(320px,40vw)}#ad{display:none}#atxt h2{font-size:26px}#au{font-size:14px;margin-top:6px}#ag{display:none}.arow button{min-height:40px;font-size:14px}#aact .btn{min-height:40px}#abot{gap:5px}}
+</style>
+<section id="arm" hidden aria-label="Armeria">
+  <div id="atxt"><p id="at"></p><h2 id="an"></h2><p id="ad"></p><p id="au"></p><p id="ag"></p></div>
+  <div id="abot"><div id="aact"><button id="aform" class="btn">Apri</button><button id="avis" class="btn w">Da vicino</button><button id="aora" class="btn w">Notte</button><button id="ax" class="btn w">Esci</button></div><div id="ate" class="arow" role="group" aria-label="Telaio"></div><div id="aan" class="arow" role="group" aria-label="Anima"></div></div>
+</section>
 <div id="fade"></div>
 
 <script src="lib/three.min.js"></script>
 <script>if (typeof THREE === 'undefined') { document.getElementById('sub').textContent = 'Non riesco a caricare la libreria 3D. Controlla la connessione e ricarica la pagina.'; document.getElementById('load').hidden = true; }</script>
-<script src="js/base.js?v=3"></script>
-<script src="js/world.js?v=3"></script>
-<script src="js/hero.js?v=3"></script>
-<script src="js/sound.js?v=3"></script>
-<script src="js/beasts.js?v=3"></script>
-<script src="js/rocce.js?v=3"></script>
-<script src="js/palazzi.js?v=3"></script>
-<script src="js/resa.js?v=3"></script>
-<script src="js/tavola.js?v=3"></script>
-<script src="js/game.js?v=3"></script>
+<script src="js/base.js?v=4"></script>
+<script src="js/world.js?v=4"></script>
+<script src="js/hero.js?v=4"></script>
+<script src="js/sound.js?v=4"></script>
+<script src="js/beasts.js?v=4"></script>
+<script src="js/rocce.js?v=4"></script>
+<script src="js/palazzi.js?v=4"></script>
+<script src="js/resa.js?v=4"></script>
+<script src="js/tavola.js?v=4"></script>
+<script src="js/armi.js?v=4"></script>
+<script src="js/game.js?v=4"></script>
 </body>
 </html>
