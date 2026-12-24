@@ -313,14 +313,16 @@ void main(){vec4 w=modelMatrix*vec4(position,1.);w.y=hAt(w.xz)+position.y;vW=w.x
 	'c=abs(c);'
 );
 const CH = 32,
-	CS = SIZE / CH;
+	CS = SIZE / CH,
+	BIG = 4;
 function buildSand() {
 	const mat = new THREE.ShaderMaterial({ vertexShader: SAND_VS, fragmentShader: SAND_FS, uniforms: U });
-	const geo = [64, 32, 16, 8].map(s => {
+	// quattro livelli di dettaglio per riquadro, piu uno che ne copre sedici in un colpo solo per quando sono tutti lontani
+	const geo = [64, 32, 16, 8, 32].map((s, lv) => {
 		const p = [],
 			ix = [],
 			n = s + 3,
-			c = CS / s;
+			c = (lv > 3 ? CS * BIG : CS) / s;
 		for (let j = 0; j < n; j++)
 			for (let i = 0; i < n; i++) {
 				const a = clamp(i - 1, 0, s),
@@ -361,6 +363,28 @@ function buildSand() {
 			world.chunks.push(m);
 		}
 	world.geo = geo;
+	world.big = [];
+	for (let j = 0; j < CH; j += BIG)
+		for (let i = 0; i < CH; i += BIG) {
+			const m = new THREE.Mesh(geo[4], mat),
+				b = new THREE.Box3();
+			m.position.set(i * CS - HALF, 0, j * CS - HALF);
+			m.updateMatrixWorld();
+			m.matrixAutoUpdate = false;
+			m.frustumCulled = false;
+			m.userData.sub = [];
+			for (let v = 0; v < BIG; v++)
+				for (let u = 0; u < BIG; u++) {
+					const q = world.chunks[(j + v) * CH + i + u],
+						c = q.userData.s;
+					m.userData.sub.push(q);
+					b.expandByPoint(new THREE.Vector3(q.position.x, c.center.y - c.radius + CS * 0.7, q.position.z));
+					b.expandByPoint(new THREE.Vector3(q.position.x + CS, c.center.y + c.radius - CS * 0.7, q.position.z + CS));
+				}
+			m.userData.b = b;
+			world.scene.add(m);
+			world.big.push(m);
+		}
 	{
 		// dune lontane, specchiate oltre il bordo: a riquadri, cosi si disegna solo quello che si guarda
 		const n = 241,
@@ -395,11 +419,16 @@ const _fr = new THREE.Frustum(),
 	_pm = new THREE.Matrix4();
 function cullSand(cam, q) {
 	_fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-	for (const m of world.chunks) {
-		const s = m.userData.s,
-			d = Math.max(0, s.center.distanceTo(cam.position) - CS * 0.7);
-		m.visible = _fr.intersectsSphere(s);
-		m.geometry = world.geo[d < 34 * q ? 0 : d < 110 * q ? 1 : d < 250 * q ? 2 : 3];
+	for (const g of world.big) {
+		const { b, sub } = g.userData,
+			see = _fr.intersectsBox(b),
+			far = b.distanceToPoint(cam.position) > 250 * q;
+		g.visible = see && far;
+		for (const m of sub) {
+			const s = m.userData.s,
+				d = Math.max(0, s.center.distanceTo(cam.position) - CS * 0.7);
+			if ((m.visible = see && !far && _fr.intersectsSphere(s))) m.geometry = world.geo[d < 34 * q ? 0 : d < 110 * q ? 1 : d < 250 * q ? 2 : 3];
+		}
 	}
 }
 
@@ -1104,7 +1133,7 @@ function buildDust() {
 			fragmentShader:
 				COMMON +
 				`varying vec4 vA;varying vec3 vW;varying float vL;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
-   if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*88.+vA.w*50.)*.55+n2(g*41.+vA.w*31.)*.45,m=smoothstep(1.,.12,r+(n-.5)*1.25);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.72*m,.98-.60*m,f),m*m*.42)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+S*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.8*sun+lights(vW,vec3(0.,1.,0.))));}
+   if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*150.+vA.w*50.)*.55+n2(g*67.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.60,.365,.205))*(.72+.42*f)*(uAmbA*.42+S*(.08+.30*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.38*sun+lights(vW,vec3(0.,1.,0.))));}
    else if(vA.z<.5){float n=nS(gl_PointCoord*5.+vA.w*90.).r*.65+nS(gl_PointCoord*13.+vA.w*40.).g*.35;a=(1.-smoothstep(.10,1.,r+n*.7-.25))*vA.y*nf*(1.-.35*uNight);c=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+S*(.22+.62*smoothstep(.22,.75,uEl))+S*.75*sun+lights(vW,vec3(0.,1.,0.))));}
    else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
    else{float s=max(abs(q.x),abs(q.y))*2.;a=step(s,.96)*vA.y;c=s>.62?vec3(.03,.035,.05):mix(vec3(.15,.95,1.),vec3(1.,.12,.55),step(.5,fract(vA.w*3.)));if(vA.w>.8)c=s>.62?vec3(.03,.035,.05):vec3(1.,.9,.2);}
