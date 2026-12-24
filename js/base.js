@@ -385,7 +385,7 @@ class Tech {
 		this.i = [];
 	}
 	quad(a, b, c, d, col, e, ctr) {
-		let n = nrm(crs(sub(b, a), sub(d, a)));
+		let n = nrm(crs(sub(c, a), sub(d, b))); // dalle diagonali: regge anche se due vertici coincidono
 		if (ctr) {
 			const m = [(a[0] + c[0]) / 2 - ctr[0], (a[1] + c[1]) / 2 - ctr[1], (a[2] + c[2]) / 2 - ctr[2]];
 			if (dot(n, m) < 0) {
@@ -409,7 +409,9 @@ class Tech {
 		// faccia poligonale: inchiostro solo sul bordo esterno
 		const k = P.length,
 			m = mul(P.reduce(add, [0, 0, 0]), 1 / k);
-		let n = nrm(crs(sub(P[1], P[0]), sub(P[2], P[0])));
+		let n = [0, 0, 0];
+		for (let j = 0; j < k; j++) n = add(n, crs(sub(P[j], m), sub(P[(j + 1) % k], m)));
+		n = nrm(n);
 		const fl = ctr && dot(n, sub(m, ctr)) < 0;
 		if (fl) n = mul(n, -1);
 		for (let j = 0; j < k; j++) {

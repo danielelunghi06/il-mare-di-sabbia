@@ -277,7 +277,7 @@ void main(){
   {float lo=mix(.50,1.,smoothstep(.12,.62,uSun.y))*mix(1.,.62,uNight);a1*=lo;a2*=lo;} // con la luce radente bastano pendenze piu dolci
   vec2 s=(r1.rg-.5)*a1*1.45+(r2.rg-.5)*a2*.62;s=W*s.x+X*s.y;
   // granelli: visibili solo da vicino
-  vec4 G=textureLod(uNoise,p*88./256.,0.);s+=(G.rg-.5)*.34*near;
+  vec4 G=texture2D(uNoise,p*88./256.);s+=(G.rg-.5)*.34*near;
   m=normalize(m-vec3(s.x,0.,s.y));
   float tr=0.;vec2 dp=abs(p-uP.xz);float tm=1.-smoothstep(26.,30.,max(dp.x,dp.y));
   if(tm>0.){vec2 tu=p/64.;const float o1=1./${TR}.;vec2 cc=texture2D(uTrail,tu).rg,x=texture2D(uTrail,tu+vec2(o1,0.)).rg,z=texture2D(uTrail,tu+vec2(0.,o1)).rg;tr=cc.r*tm;

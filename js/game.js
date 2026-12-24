@@ -149,6 +149,11 @@ const loadSave = () => {
 		return null;
 	}
 };
+const remember = (k, v) => {
+	try {
+		localStorage.setItem(k, v);
+	} catch (e) {}
+};
 const wipe = () => {
 	try {
 		localStorage.removeItem(KEY);
@@ -1676,6 +1681,7 @@ function draw() {
 	finish(R, game.t, hero.board ? sst(18, 46, Math.hypot(hero.vel.x, hero.vel.z)) + (ride.boost > 0 ? 0.35 : 0) : 0);
 	drawLens(R);
 }
+const maxDpr = () => Math.min(devicePixelRatio || 1, gfx.alta ? 2 : 1.25);
 // Cambiare misura cancella l'immagine: si fa sempre prima di disegnare, mai dopo, altrimenti si vede un lampo nero.
 const fit = { want: 0, resize: false, cap: 9, tried: 0 };
 function frame(t) {
@@ -1702,13 +1708,14 @@ function frame(t) {
 }
 function adapt(ms) {
 	// regola la nitidezza in base alla fluidita; un aumento che non regge non viene ritentato
-	const mx = Math.min(devicePixelRatio || 1, 2, fit.cap);
+	const mx = Math.min(maxDpr(), fit.cap);
 	acc = cnt = 0;
 	if (ms > 21 && dpr > 0.6) {
 		if (game.t - fit.tried < 12) fit.cap = Math.min(fit.cap, dpr * 0.97);
 		fit.want = Math.max(0.6, dpr * (ms > 30 ? 0.78 : 0.88));
 		game.q = ms > 30 ? 0.7 : 0.85;
 		game.up = 0;
+		if (dpr < 0.8) game.slow = true; // nemmeno cosi ce la fa: si rinuncia ai fasci di luce, che svaniscono piano
 	} else if (ms < 17.4 && dpr * 1.02 < mx) {
 		game.up = (game.up || 0) + 1;
 		if (game.up > 5) {
@@ -1825,8 +1832,20 @@ function padRide(on) {
 		e.style.background = '';
 	}
 }
-function optLens() {
+function optText() {
 	$('sab').textContent = `Sabbia sulla visuale: ${lens.on ? 'sì' : 'no'}`;
+	$('gra').textContent = `Grafica: ${gfx.alta ? 'alta' : 'media'}`;
+}
+function setGfx(alta) {
+	// alta: aria a mezza risoluzione, riflesso nitido, tutti i dettagli. Media: meno passi, meno sassi, nitidezza massima piu bassa
+	gfx.alta = alta;
+	remember('mare-di-sabbia-grafica', alta ? 'alta' : 'media');
+	fit.cap = 9;
+	fit.want = Math.min(dpr, maxDpr());
+	props.at[0] = 1e9;
+	sizeWater();
+	fit.resize = true;
+	optText();
 }
 function lock() {
 	if (!inp.touch && game.on)
@@ -2145,7 +2164,7 @@ async function boot(hot) {
 	}
 	world.scene.autoUpdate = false;
 	cam = new THREE.PerspectiveCamera(58, 1, 0.12, 5200);
-	dpr = Math.min(devicePixelRatio || 1, inp.touch ? 1.5 : 1.6);
+	dpr = Math.min(maxDpr(), inp.touch ? 1.5 : 1.6);
 	addEventListener('resize', () => {
 		fit.resize = true;
 	});
@@ -2246,13 +2265,12 @@ async function boot(hot) {
 	await pr(0.96);
 	bindInput();
 	armBind();
-	optLens();
+	optText();
+	$('gra').onclick = () => setGfx(!gfx.alta);
 	$('sab').onclick = () => {
 		lens.on = !lens.on;
-		try {
-			localStorage.setItem('mare-di-sabbia-visuale', lens.on ? 'si' : 'no');
-		} catch (e) {}
-		optLens();
+		remember('mare-di-sabbia-visuale', lens.on ? 'si' : 'no');
+		optText();
 		if (!lens.on) {
 			lens.clear();
 			draw();
