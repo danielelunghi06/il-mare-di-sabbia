@@ -158,13 +158,79 @@ class Scorpion extends Beast {
 		const mt = CHITIN,
 			B = (this.body = this.node(this.obj));
 		this.windT = 0.75;
-		const cyb = {
+		const cyb = this.corredo(d);
+		this.nat(this.trunk(), B, mt);
+		this.dorso(B, cyb);
+		// chele
+		this.arms = [1, -1].map(q => {
+			const n = this.node(B, q * 0.24, 0.55, 0.62),
+				mech = cyb.claw && q === -1;
+			const [ng, tg, piv] = this.arm(q, mech);
+			this.nat(ng, n, mt);
+			if (tg) this.tec(tg, n);
+			const f = this.node(n, ...piv.p);
+			if (mech) this.tec(this.fingerT(piv), f);
+			else this.nat(this.finger(piv, q), f, mt);
+			return { n, f, q, ax: piv.n };
+		});
+		// coda
+		this.tail = [];
+		let p = this.node(B, 0, 0.6, -1.48);
+		for (let k = 0; k < 5; k++) {
+			const mech = cyb.tail && k > (this.codaVera ?? 2);
+			if (mech) this.tec(this.tailT(TL[k]), p);
+			else this.nat(this.tailN(TL[k], [0.195, 0.185, 0.178, 0.168, 0.16][k], k), p, mt);
+			this.tail.push(p);
+			p = this.node(p, 0, 0, TL[k]);
+		}
+		if (cyb.tail) this.tec(this.stingT(), p);
+		else this.nat(this.sting(), p, mt);
+		this.tail.push(p);
+		this.tip = this.node(p, 0, -0.52, 0.78);
+		// zampe
+		this.legs = [];
+		for (const q of [1, -1])
+			LEGS.forEach(([hx, an, L], k) => {
+				const a = (an * Math.PI) / 180,
+					id = (q > 0 ? 0 : 4) + k,
+					mech = cyb.legs.includes(id),
+					l1 = L * 0.56,
+					l2 = L * 0.74,
+					f = this.node(B),
+					t = this.node(B);
+				if (mech) {
+					this.tec(this.legT(l1, 0.085, 0.06), f);
+					this.tec(this.legT(l2, 0.05, 0.022), t);
+				} else {
+					this.nat(this.legN(l1, [0.062, 0.115], [0.05, 0.078], 0), f, mt);
+					this.nat(this.legN(l2, [0.044, 0.055], [0.012, 0.012], 1), t, mt);
+				}
+				this.legs.push({
+					f,
+					t,
+					l1,
+					l2,
+					h: [q * 0.36, 0.52, hx],
+					r: [q * Math.sin(a) * L, 0, hx + Math.cos(a) * L],
+					q,
+					id,
+					w: null,
+					u: 1,
+					from: null,
+					to: null
+				});
+			});
+	}
+	corredo(d) {
+		// quali pezzi del corpo sono macchina
+		return {
 			claw: d.imp === 'morsa' || d.imp === 'x3',
 			tail: d.imp === 'dardo' || d.imp === 'x3',
 			legs: d.imp === 'x1' ? [1, 2, 6] : d.imp === 'morsa' ? [5] : [],
 			back: d.imp !== 'dardo'
 		};
-		this.nat(this.trunk(), B, mt);
+	}
+	dorso(B, cyb) {
 		const zc = 0.62;
 		const eye = new Tech();
 		for (const q of [-1, 1])
@@ -208,65 +274,6 @@ class Scorpion extends Beast {
 			}
 			this.tec(t.geometry(), B);
 		}
-		// chele
-		this.arms = [1, -1].map(q => {
-			const n = this.node(B, q * 0.24, 0.55, 0.62),
-				mech = cyb.claw && q === -1;
-			const [ng, tg, piv] = this.arm(q, mech);
-			this.nat(ng, n, mt);
-			if (tg) this.tec(tg, n);
-			const f = this.node(n, ...piv.p);
-			if (mech) this.tec(this.fingerT(piv), f);
-			else this.nat(this.finger(piv, q), f, mt);
-			return { n, f, q, ax: piv.n };
-		});
-		// coda
-		this.tail = [];
-		let p = this.node(B, 0, 0.6, -1.48);
-		for (let k = 0; k < 5; k++) {
-			const mech = cyb.tail && k > 2;
-			if (mech) this.tec(this.tailT(TL[k]), p);
-			else this.nat(this.tailN(TL[k], [0.195, 0.185, 0.178, 0.168, 0.16][k], k), p, mt);
-			this.tail.push(p);
-			p = this.node(p, 0, 0, TL[k]);
-		}
-		if (cyb.tail) this.tec(this.stingT(), p);
-		else this.nat(this.sting(), p, mt);
-		this.tail.push(p);
-		this.tip = this.node(p, 0, -0.52, 0.78);
-		// zampe
-		this.legs = [];
-		for (const q of [1, -1])
-			LEGS.forEach(([hx, an, L], k) => {
-				const a = (an * Math.PI) / 180,
-					id = (q > 0 ? 0 : 4) + k,
-					mech = cyb.legs.includes(id),
-					l1 = L * 0.56,
-					l2 = L * 0.74,
-					f = this.node(B),
-					t = this.node(B);
-				if (mech) {
-					this.tec(this.legT(l1, 0.085, 0.06), f);
-					this.tec(this.legT(l2, 0.05, 0.022), t);
-				} else {
-					this.nat(this.legN(l1, [0.062, 0.115], [0.05, 0.078], 0), f, mt);
-					this.nat(this.legN(l2, [0.044, 0.055], [0.012, 0.012], 1), t, mt);
-				}
-				this.legs.push({
-					f,
-					t,
-					l1,
-					l2,
-					h: [q * 0.36, 0.52, hx],
-					r: [q * Math.sin(a) * L, 0, hx + Math.cos(a) * L],
-					q,
-					id,
-					w: null,
-					u: 1,
-					from: null,
-					to: null
-				});
-			});
 	}
 	trunk() {
 		const b = new Nat(),
@@ -752,10 +759,10 @@ class Scorpion extends Beast {
 					SFX.hiss();
 				}
 			} else if (this.st === 'chase') {
-				const reach = 2.75 * S;
+				const reach = (this.allungo ?? 2.75) * S;
 				this.turn(a, 2.3, dt);
 				if (d > reach) this.go(3.1 + 0.5 * S, dt);
-				else if (d < 1.7 * S) this.go(-1.8, dt);
+				else if (d < (this.allungo ? 2.3 : 1.7) * S) this.go(-1.8, dt);
 				else if (Math.sin(t * 0.6 + this.i) > 0.2) {
 					this.pos.x += Math.cos(this.yaw) * dt;
 					this.pos.z -= Math.sin(this.yaw) * dt;
@@ -772,7 +779,7 @@ class Scorpion extends Beast {
 						this.mode = 'dart';
 						this.windT = 0.85;
 						this.set('wind');
-						SFX.wind();
+						this.sfera ? SFX.carica(this.windT) : SFX.wind();
 					}
 				}
 			} else if (this.st === 'wind') {
@@ -787,8 +794,9 @@ class Scorpion extends Beast {
 						this.damageAt(this.pos.x + f[0] * 2.0 * S, this.pos.z + f[1] * 2.0 * S, 1.05 * S, 15);
 						burst(this.pos.x + f[0] * 2.1 * S, this.pos.y + 0.2, this.pos.z + f[1] * 2.1 * S, 8, 2.5, 1.0, 0.7, 0);
 					} else if (this.mode === 'claw') {
-						const x = this.pos.x + f[0] * 2.2 * S,
-							z = this.pos.z + f[1] * 2.2 * S;
+						const l = (this.allungo ? 3.1 : 2.2) * S,
+							x = this.pos.x + f[0] * l,
+							z = this.pos.z + f[1] * l;
 						this.damageAt(x, z, 1.7 * S, 24, { heavy: true });
 						burst(x, groundAt(x, z) + 0.1, z, 22, 5, 1.6, 1.0, 0);
 						burst(x, groundAt(x, z) + 0.1, z, 16, 5, 0.05, 0.8, 1, 9);
@@ -1965,8 +1973,9 @@ function buildBeasts(done) {
 	CHITIN ??= natMat({ bump: 95 });
 	SNAKE ??= natMat({ kind: 1, bump: 30 });
 	PLUME ??= natMat({ bump: 110 });
+	CORAZZA ??= vivoMat();
 	DENS.forEach((d, i) => {
 		if (done.includes(d.imp)) return;
-		beasts.push(new { scorpione: Scorpion, serpente: Snake, aquila: Eagle }[d.k](d, i));
+		beasts.push(new { scorpione: window.VECCHIO ? Scorpion : Scorpione, serpente: Snake, aquila: Eagle }[d.k](d, i));
 	});
 }

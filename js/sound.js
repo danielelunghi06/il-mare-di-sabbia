@@ -11,9 +11,15 @@ const SFX = (() => {
 		engF,
 		pad,
 		padG,
+		v8,
+		v8G,
+		v8F,
+		cat,
+		catG,
 		mute = false,
 		zitto = false;
-	const later = {};
+	const later = {},
+		rom = { k: 0, g: 0, s: 0 }; // il motore piu forte che si sente in questo momento
 	const init = () => {
 		if (c) return void c.resume().catch(() => {});
 		const A = window.AudioContext || window.webkitAudioContext;
@@ -65,6 +71,44 @@ const SFX = (() => {
 			o.start();
 			return [o, f];
 		});
+		// otto cilindri: tre onde quasi intonate che battono tra loro, spinte dentro una curva che le sporca
+		v8G = c.createGain();
+		v8G.gain.value = 0;
+		v8F = c.createBiquadFilter();
+		v8F.type = 'lowpass';
+		v8F.frequency.value = 240;
+		v8F.Q.value = 3;
+		const sp = c.createWaveShaper(),
+			cu = new Float32Array(257);
+		for (let i = 0; i < 257; i++) cu[i] = Math.tanh((i / 128 - 1) * 2.6);
+		sp.curve = cu;
+		sp.connect(v8F);
+		v8F.connect(v8G);
+		v8G.connect(out);
+		v8 = [1, 0.5, 1.52].map((f, i) => {
+			const o = c.createOscillator(),
+				g = c.createGain();
+			o.type = i === 1 ? 'square' : 'sawtooth';
+			o.frequency.value = 42 * f;
+			g.gain.value = [0.5, 0.42, 0.25][i];
+			o.connect(g);
+			g.connect(sp);
+			o.start();
+			return [o, f];
+		});
+		catG = c.createGain();
+		catG.gain.value = 0;
+		const cf = c.createBiquadFilter();
+		cf.type = 'bandpass';
+		cf.frequency.value = 1500;
+		cf.Q.value = 0.8;
+		cat = c.createOscillator();
+		cat.type = 'sawtooth';
+		cat.frequency.value = 150;
+		cat.connect(cf);
+		cf.connect(catG);
+		catG.connect(out);
+		cat.start();
 		padG = c.createGain();
 		padG.gain.value = 0.05;
 		const lp = c.createBiquadFilter();
@@ -144,9 +188,23 @@ const SFX = (() => {
 		wake() {
 			if (c && !zitto && c.state !== 'running') c.resume().catch(() => {});
 		},
+		// k: quanto e vicino e acceso, g: quanto sta spingendo, s: ha la sega
+		rombo(k, g, s) {
+			if (k > rom.k) Object.assign(rom, { k, g, s });
+		},
 		amb(t, sp, board, air, fight, drift = 0, boost = false) {
 			if (!c) return;
 			const n = c.currentTime;
+			{
+				const { k, g, s } = rom,
+					f = 34 + 62 * g + 3 * Math.sin(t * 5.3) * (1 - g);
+				v8G.gain.setTargetAtTime(k * (0.05 + 0.075 * g), n, 0.08);
+				v8F.frequency.setTargetAtTime(230 + 900 * g, n, 0.07);
+				for (const [o, m] of v8) o.frequency.setTargetAtTime(f * m, n, 0.06);
+				catG.gain.setTargetAtTime(k * s * (0.012 + 0.075 * g * g), n, 0.05);
+				cat.frequency.setTargetAtTime(110 + 300 * g + 14 * Math.sin(t * 23), n, 0.05);
+				rom.k = rom.g = rom.s = 0;
+			}
 			wind.g.setTargetAtTime(0.045 + 0.02 * Math.sin(t * 0.5) + sp * 0.002 + (air ? 0.05 : 0), n, 0.3);
 			wind.f.setTargetAtTime(360 + 140 * Math.sin(t * 0.23) + sp * 14, n, 0.3);
 			slide.g.setTargetAtTime(board && !air ? Math.min(0.3, sp * 0.0055 + drift * 0.16) : 0, n, 0.06);
@@ -224,6 +282,18 @@ const SFX = (() => {
 		dart() {
 			tone(0.2, 1500, 380, 0.13, 'sawtooth');
 			noise(0.12, 5000, 2500, 1, 0.1);
+		},
+		carica(t) {
+			// le bobine del cannone che salgono di tono
+			tone(t, 90, 1500, 0.075, 'sawtooth');
+			tone(t, 180, 3000, 0.04, 'square');
+			noise(t, 600, 6500, 2.2, 0.09);
+		},
+		sparo() {
+			tone(0.6, 150, 30, 0.62);
+			tone(0.24, 2400, 160, 0.15, 'sawtooth');
+			noise(0.16, 6500, 900, 0.6, 0.42);
+			noise(1.2, 900, 70, 0.6, 0.3, 'lowpass', 0.03);
 		},
 		tick(u) {
 			tone(0.08, 420 + 700 * u, 440 + 720 * u, 0.07, 'triangle');

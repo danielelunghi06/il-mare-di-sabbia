@@ -275,6 +275,7 @@ const U = {
 	uRA: { value: null },
 	uRN: { value: null },
 	uSR: { value: null }, // increspature della sabbia: pendenza (rg) e altezza (b)
+	uCN: { value: null }, // trama della corazza: pendenza (rg) e quota (b)
 	uDT: { value: null },
 	uS0: { value: null },
 	uS1: { value: null },

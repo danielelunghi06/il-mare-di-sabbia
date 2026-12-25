@@ -72,6 +72,7 @@ const HOW = {
 		['Schiva', 'Maiusc'],
 		['Tavola', 'F'],
 		['Studia', 'tieni E'],
+		['Mappa', 'Tab'],
 		['Pausa', 'Esc'],
 		['In tavola, salto alto', 'tieni Spazio e lascia'],
 		['Derapata e scatto', 'tieni Maiusc in curva'],
@@ -84,6 +85,7 @@ const HOW = {
 		['Tavola', 'pulsante sopra la lama'],
 		['Salta', 'freccia in su'],
 		['Schiva', 'freccia di lato'],
+		['Mappa', 'in alto a destra'],
 		['In tavola, salto alto', 'tieni la freccia in su e lascia'],
 		['Derapata e scatto', 'tieni la freccia curva'],
 		['Acrobazie', 'freccia curva in aria']
@@ -370,13 +372,14 @@ function dartGeo() {
 	return t.geometry();
 }
 game.dart = (p, target, own) => {
-	const m = new THREE.Mesh(dartG, dartM);
+	const forte = own && own.sfera, // il cannone degli scorpioni: palla di plasma, non una scheggia
+		m = forte ? saetta(own) : new THREE.Mesh(dartG, dartM);
 	m.position.set(...p);
 	const g = target ? target.core() : [hero.pos.x + hero.vel.x * 0.25, hero.pos.y + 0.95, hero.pos.z + hero.vel.z * 0.25],
 		d = nrm(sub(g, p));
 	world.scene.add(m);
-	game.darts.push({ m, d, own, target, sp: own ? 17 : 36, l: 1.8 });
-	SFX.dart();
+	game.darts.push({ m, d, own, target, forte, sp: own ? 17 : 36, l: 1.8 });
+	SFX[forte ? 'sparo' : 'dart']();
 };
 function waveMesh() {
 	const n = 72,
@@ -457,7 +460,8 @@ function stepShots(dt) {
 		p.y += d.d[1] * d.sp * dt;
 		p.z += d.d[2] * d.sp * dt;
 		d.m.lookAt(p.x + d.d[0], p.y + d.d[1], p.z + d.d[2]);
-		puff(p.x, p.y, p.z, 0, 0, 0, 0.1, 0.28, 2);
+		if (d.forte) saettaVola(d, dt);
+		else puff(p.x, p.y, p.z, 0, 0, 0, 0.1, 0.28, 2);
 		if (d.own) {
 			if (Math.hypot(p.x - hero.pos.x, p.y - hero.pos.y - 0.95, p.z - hero.pos.z) < 0.75) {
 				game.hurtHero(13, Math.atan2(d.d[0], d.d[2]));
@@ -478,8 +482,9 @@ function stepShots(dt) {
 					break;
 				}
 		if (p.y < groundAt(p.x, p.z)) d.l = 0;
-		if (d.l <= 0) burst(p.x, p.y, p.z, 7, 3, 0.09, 0.35, 2, 6);
+		if (d.l <= 0) d.forte ? saettaFine(d) : burst(p.x, p.y, p.z, 7, 3, 0.09, 0.35, 2, 6);
 	}
+	stepLampi(dt);
 	game.darts = game.darts.filter(d => {
 		if (d.l > 0) return true;
 		world.scene.remove(d.m);
@@ -917,7 +922,7 @@ function learn(b) {
 	save();
 	const u = b.tech.uniforms;
 	u.uBase.value = b.pos.y - 0.5;
-	u.uTop.value = b.pos.y + 2.6;
+	u.uTop.value = b.pos.y + (b.fx ? 3.6 * b.s : 2.6);
 	b.bloom = 0.001;
 	SFX.bloom();
 	game.calm = true;
@@ -1265,6 +1270,10 @@ function stepCam(dt) {
 		armStep(dt);
 		return;
 	}
+	if (vet.on) {
+		vetCam(dt);
+		return;
+	}
 	const h = hero,
 		C = camS,
 		sp = Math.hypot(h.vel.x, h.vel.z),
@@ -1313,7 +1322,7 @@ function stepCam(dt) {
 	}
 	C.d = damp(
 		C.d,
-		h.study > 0 ? 4.3 : (h.indoor ? (h.board ? 4 : 4.3) : h.board ? 3.7 + sp * 0.016 : foe ? 6.1 : 5.2) * (por ? 1.22 : 1),
+		h.study > 0 ? 4.3 : (h.indoor ? (h.board ? 4 : 4.3) : h.board ? 3.7 + sp * 0.016 : foe ? (foe.fx ? 5.9 + 1.5 * foe.s : 6.1) : 5.2) * (por ? 1.22 : 1),
 		3,
 		dt
 	);
@@ -1512,7 +1521,8 @@ function tick(dt) {
 		game.play += dt;
 		if (clock.run) clock.t = (clock.t + dt) % (clock.day + clock.night);
 	}
-	if (!arm.on) stepPoi(dt); // nell'armeria il mondo aspetta: niente rinascite, ascensori o messaggi
+	const fuori = arm.on || vet.on; // armeria e vetrina: il mondo aspetta
+	if (!fuori) stepPoi(dt); // nell'armeria il mondo aspetta: niente rinascite, ascensori o messaggi
 	skyState();
 	if (msgT > 0 && (msgT -= dt) <= 0) $('msg').classList.remove('on');
 	let k = dt;
@@ -1529,13 +1539,13 @@ function tick(dt) {
 					if (d < 150 || b.dead) {
 						b.update(k, game.t);
 						if (!b.high) keepOut(b);
-					}
+					} else if (b.fx) b.fx.visible = false;
 					b.obj.visible = d < 260;
 					b.obj.userData.cast = d < 34;
 				}
 		stepShots(k);
 	}
-	if (!arm.on) stepLifts(dt);
+	if (!fuori) stepLifts(dt);
 	stepItems(dt, game.t);
 	stepStudy(k);
 	for (const b of beasts) {
@@ -1550,9 +1560,8 @@ function tick(dt) {
 					b.obj.visible = false;
 				}
 			}
-		} else if (!b.dead) {
-			const s = has(b.imp) ? 1 : 0;
-			b.tech.uniforms.uCol.value = s;
+		} else if (!b.dead || b.fx) {
+			b.tech.uniforms.uCol.value = Math.max(has(b.imp) ? 1 : 0, b.furia || 0); // il colore sale quando ti vede, si spegne quando muore
 		}
 		const v = has('occhio') && !b.studied && !b.gone && b.dist() > 22 && game.on;
 		b.beam.visible = v;
@@ -1587,7 +1596,7 @@ function tick(dt) {
 			if (Math.abs(_v.z) < 2.4 && Math.hypot(_v.x, _v.y) < GATE_R - 6) win();
 		}
 	}
-	if (!arm.on && game.respawn && (game.respawn -= dt) <= 0) {
+	if (!fuori && game.respawn && (game.respawn -= dt) <= 0) {
 		game.respawn = 0;
 		const h = hero;
 		let s = START,
@@ -1617,6 +1626,7 @@ function tick(dt) {
 			}
 		say('La tribù ti ha ritrovato. Riprova.', 3.5);
 	}
+	if (vet.on) vetAnimali(k);
 	poseHero(k, game.t);
 	world.scene.updateMatrixWorld();
 	clothHero(Math.max(k, 0.002), game.t);
@@ -1642,6 +1652,7 @@ function tick(dt) {
 	);
 	hints();
 	hud();
+	segnale();
 }
 function hints() {
 	if (!game.on || game.cine) return;
@@ -2022,6 +2033,16 @@ function bindInput() {
 			return;
 		}
 		setTouch(false);
+		if (mappa.on && (e.code === 'Escape' || e.code === 'Tab')) {
+			e.preventDefault();
+			apriMappa(false);
+			return;
+		}
+		if (e.code === 'Tab' && game.on) {
+			e.preventDefault();
+			apriMappa(true);
+			return;
+		}
 		if (e.code === 'Escape' || e.code === 'KeyP') {
 			if (performance.now() - (inp.escT || -1e4) < 350) return;
 			if (game.on) pause(true);
@@ -2240,13 +2261,18 @@ function restart() {
 	letGo();
 	for (const b of beasts) {
 		world.scene.remove(b.obj, b.beam);
+		if (b.fx) b.smonta();
 		b.obj.traverse(o => o.geometry && o.geometry.dispose());
 		b.tech.dispose();
 		b.beam.material.dispose();
 	}
 	beasts.length = 0;
 	game.waves.forEach(waveOff);
-	for (const d of game.darts) world.scene.remove(d.m);
+	for (const d of game.darts) {
+		world.scene.remove(d.m);
+		if (d.forte) world.lights.splice(world.lights.indexOf(d.m.luce), 1);
+	}
+	for (const o of lampi.l) o.on = o.m.visible = false;
 	dust.l.fill(0);
 	$('msg').classList.remove('on');
 	Object.assign(game, {
@@ -2355,13 +2381,14 @@ async function boot() {
 		names = ['a', 'b', 't2', 't3', 't4', 't5'];
 	let got = 0;
 	const tex = f => new Promise((ok, no) => new THREE.TextureLoader().load(f, ok, undefined, no));
-	let ra, rn, rs, mo;
+	let ra, rn, rs, mo, co;
 	try {
-		[ra, rn, rs, mo] = await Promise.all([
+		[ra, rn, rs, mo, co] = await Promise.all([
 			tex('data/roccia.jpg'),
 			tex('data/roccia_n.jpg'),
 			tex('data/sabbia.jpg'),
 			tex('data/luna.png'),
+			tex('data/corazza.jpg'),
 			...names.map(async n => {
 				D[n] = await (await fetch(`data/rock_${n}.json`)).json();
 				await pr((++got / 6) * 0.3);
@@ -2371,13 +2398,15 @@ async function boot() {
 		return guasto('Non riesco a caricare le montagne. Controlla la connessione e riprova.');
 	}
 	rs.flipY = false; // le pendenze seguono gli assi della trama
-	for (const t of [ra, rn, rs]) {
+	co.flipY = false;
+	for (const t of [ra, rn, rs, co]) {
 		t.wrapS = t.wrapT = THREE.RepeatWrapping;
 		t.anisotropy = 8;
 	}
 	U.uRA.value = ra;
 	U.uRN.value = rn;
 	U.uSR.value = rs;
+	U.uCN.value = co;
 	U.uDT.value = detailTexture();
 	const s = loadSave();
 	if (s.t !== null) clock.t = s.t;
@@ -2443,6 +2472,8 @@ async function boot() {
 	await pr(0.96);
 	bindInput();
 	armBind();
+	legaMappa();
+	vetLega();
 	optText();
 	$('gra').onclick = () => setGfx(!gfx.alta);
 	$('sab').onclick = () => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Il mare di sabbia</title>
-<meta name="description" content="Gioco d'azione ed esplorazione in terza persona in un deserto con giorno e notte. Un ragazzo con una manica meccanica, a piedi o su una tavola, entra in undici palazzi di forme diverse, riaccende i loro nuclei, sale con gli ascensori, attraversa una gola con una sala scavata nella roccia e affronta animali con innesti robotici. Nell'armeria si vedono e si combinano sei armi cibernetiche. Natura realistica, tecnologia disegnata come in un anime cyberpunk. Open world, avventura 3D per tablet, computer e telefono.">
+<meta name="description" content="Gioco d'azione ed esplorazione in terza persona, ottomila anni nel futuro, nel deserto che ha coperto una metropoli. Un ragazzo della tribù parte vestito di stracci, a piedi o su una tavola, entra in undici palazzi di epoche diverse, riaccende i loro nuclei, attraversa rovine, montagne e grotte, e incontra animali, piante e uomini che hanno scambiato il corpo con le macchine. Natura realistica, tecnologia disegnata come in un anime cyberpunk, giorno e notte. Open world, avventura 3D per tablet, computer e telefono.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta property="og:title" content="Il mare di sabbia">
 <meta property="og:type" content="website">
@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mare di sabbia">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="img/icona-192.png">
 <link rel="apple-touch-icon" href="img/icona-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 @font-face{font-family:'Chakra Petch';font-style:normal;font-weight:500;font-display:swap;src:url(font/chakra-petch-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'Chakra Petch';font-style:normal;font-weight:600;font-display:swap;src:url(font/chakra-petch-latin-600-normal.woff2) format('woff2')}
@@ -78,6 +78,8 @@ button:focus-visible{outline:3px solid var(--cya);outline-offset:3px}
 #keys u{font-size:15px;font-weight:700;text-decoration:none;line-height:1;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 6px var(--ink)}
 #stu{position:absolute;left:50%;bottom:max(24%,120px);transform:translateX(-50%);pointer-events:auto;display:none;gap:12px;padding:0 24px 0 12px;touch-action:none}
 #stu svg{width:38px;height:38px}
+#meta{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:2px;font-weight:700;font-size:15px;line-height:1;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 6px var(--ink)}
+#meta i{display:block;width:30px;height:30px}#meta svg{width:100%;height:100%;fill:var(--yel);stroke:var(--ink);stroke-width:2.6;stroke-linejoin:round;display:block}
 body.tc #pad{display:block}body.pc #keys{display:flex}
 @media (max-height:430px){#pad{transform:scale(.88);transform-origin:100% 100%}#msg{bottom:12%}}
 @media (max-width:520px){#foe{top:78px;width:52vw}#msg{bottom:275px}#stu{bottom:360px}}
@@ -86,7 +88,8 @@ body.tc #pad{display:block}body.pc #keys{display:flex}
   <div id="lines"></div><div id="red"></div>
   <div id="life"><div class="bar" role="img" aria-label="Salute"><i class="g"></i><i class="h"></i></div><div id="imp"></div><div id="cnt"></div></div>
   <div id="foe" hidden><span></span><div><i></i></div></div>
-  <div id="top"><button id="snd" aria-label="Audio"></button><button id="pau" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="top"><button id="map" aria-label="Mappa"><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button><button id="snd" aria-label="Audio"></button><button id="pau" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="meta" hidden><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12 6 4l4 8-4 8z"/></svg></i><b></b></div>
   <div id="msg" role="status"></div>
   <div id="trk"><b></b><span></span></div>
   <div id="stick"><i></i></div>
@@ -121,11 +124,27 @@ body.tc #pad{display:block}body.pc #keys{display:flex}
   <h1>Il mare di sabbia</h1>
   <p id="sub">Prima zona. La città non risponde più a nessuno. Tu sei l'unico che si ferma a capirla.</p>
   <div id="load" role="progressbar" aria-label="Preparo il deserto"><i></i></div>
-  <div id="go" class="row" hidden><button id="play" class="btn">Gioca</button><button id="toarm" class="btn w">Armeria</button><button id="anew" class="btn w" hidden>Ricomincia da capo</button></div>
+  <div id="go" class="row" hidden><button id="play" class="btn">Gioca</button><button id="tovet" class="btn w">Guarda lo scorpione</button><button id="toarm" class="btn w">Armeria</button><button id="anew" class="btn w" hidden>Ricomincia da capo</button></div>
   <div class="how pan" id="how"></div>
 </div></main>
 <section id="card" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="ct"><div class="in"><canvas id="sk" width="380" height="380" aria-hidden="true"></canvas><div><h2 id="ct"></h2><p id="cd"></p><p id="cu" class="use"></p></div></div><button id="cok" class="btn">Fatto mio</button></div></section>
 <section id="menu" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="mt"><h2 id="mt">Pausa</h2><div class="how" id="how2" style="padding:0;margin-top:12px"></div><p id="cnt2" style="margin:12px 0 0;font-weight:600"></p><div class="row"><button id="res" class="btn">Riprendi</button><button id="toarm2" class="btn w">Armeria</button><button id="ora" class="btn w">Passa alla notte</button><button id="sab" class="btn w">Sabbia sulla visuale: sì</button><button id="gra" class="btn w">Grafica: alta</button><button id="rst" class="btn w">Ricomincia da capo</button></div></div></section>
+<style>
+#mappa{align-items:center;justify-items:center;background:rgba(11,13,20,.62);padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#mappa .pan{display:grid;grid-template-columns:auto minmax(210px,290px);gap:18px;padding:14px;max-width:100%}
+#mcv{display:block;--l:min(calc(100dvh - 58px),calc(100vw - 360px));width:var(--l);height:var(--l);max-width:900px;max-height:900px;border:3px solid var(--ink);touch-action:none;cursor:pointer;background:#d9bd8a}
+#mlat{display:flex;flex-direction:column;gap:12px}
+#mlat h2{margin:0;font-size:32px;line-height:1.05}
+#mleg{margin:0;display:grid;gap:7px;font-size:16px}
+#mleg div{display:grid;grid-template-columns:30px 1fr;column-gap:10px;align-items:center;line-height:1.2}
+#mleg svg{grid-row:1/3;width:30px;height:30px;fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#mleg .f{fill:var(--ink);stroke:none}
+#mleg dt{font-weight:700}#mleg dd{margin:0;font-size:15px}
+#msel{margin:0;background:var(--pet);color:#fff;padding:10px 13px;font-size:16px;line-height:1.35}#msel b{display:block;font-size:19px}
+#mlat .row{margin-top:auto;gap:10px}#mlat .btn{min-height:48px;padding:0 18px;font-size:17px}
+@media (max-aspect-ratio:1/1){#mappa .pan{grid-template-columns:minmax(0,1fr)}#mcv{--l:min(calc(100vw - 62px),calc(100dvh - 330px))}#mleg{grid-template-columns:repeat(3,minmax(0,1fr))}#mleg div{grid-template-columns:1fr;justify-items:start}#mleg svg{grid-row:auto}#mleg dt,#mleg dd{font-size:14px}#mlat h2{display:none}#mcv{justify-self:center}}
+@media (max-height:480px){#mappa .pan{gap:12px;padding:8px}#mcv{--l:min(calc(100dvh - 42px),calc(100vw - 300px))}#mlat{gap:8px}#mlat h2{font-size:24px}#mleg{gap:3px;font-size:14px}#mleg svg{width:24px;height:24px}#mleg dd{font-size:13px}#msel{padding:7px 10px;font-size:14px}#msel b{font-size:16px}#mlat .btn{min-height:42px;font-size:15px;padding:0 14px}}
+</style>
+<section id="mappa" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="mti"><canvas id="mcv" role="img" aria-label="Mappa del deserto con palazzi e animali"></canvas><div id="mlat"><h2 id="mti">Mappa</h2><dl id="mleg"></dl><p id="msel"></p><div class="row"><button id="mseg" class="btn" hidden>Segui</button><button id="mx" class="btn w">Chiudi</button></div></div></div></section>
 <section id="end" class="scr" hidden><div class="pan" role="dialog" aria-labelledby="et"><h2 id="et">La porta è aperta</h2><p id="es"></p><p>Di là c'è la prossima zona, ancora da costruire.</p><div class="row"><button id="stay" class="btn">Resta a esplorare</button><button id="again" class="btn w">Ricomincia da capo</button></div></div></section>
 <style>
 #arm{position:fixed;inset:0;pointer-events:none}
@@ -153,6 +172,18 @@ body.tc #pad{display:block}body.pc #keys{display:flex}
   <div id="atxt"><p id="at"></p><h2 id="an"></h2><p id="ad"></p><p id="au"></p><p id="ag"></p></div>
   <div id="abot"><div id="aact"><button id="aform" class="btn">Apri</button><button id="avis" class="btn w">Da vicino</button><button id="aora" class="btn w">Notte</button><button id="ax" class="btn w">Esci</button></div><div id="ate" class="arow" role="group" aria-label="Telaio"></div><div id="aan" class="arow" role="group" aria-label="Anima"></div></div>
 </section>
+<style>
+#vet{position:fixed;inset:0;pointer-events:none}
+#vtx{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));color:#fff;text-shadow:0 2px 0 var(--ink),0 0 10px rgba(11,13,20,.8)}
+#vtx h2{margin:0;font-size:clamp(28px,4vw,46px);line-height:1}#vtx p{margin:6px 0 0;font-weight:600;font-size:16px}
+#vbt{position:absolute;left:0;right:0;bottom:0;padding:26px max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:12px;justify-content:center;pointer-events:none;background:linear-gradient(transparent,rgba(11,13,20,.6))}
+#vbt .btn{pointer-events:auto;min-height:48px;padding:0 18px;font-size:17px;white-space:nowrap}
+@media (max-width:520px){#vbt{gap:9px}#vbt .btn{min-height:44px;padding:0 13px;font-size:15px}}
+</style>
+<section id="vet" hidden aria-label="Vetrina dello scorpione">
+  <div id="vtx"><h2>Scorpione</h2><p>Trascina per girargli attorno, due dita per avvicinarti.</p></div>
+  <div id="vbt"><button id="vatt" class="btn">Attacca</button><button id="vacc" class="btn w">Spegni</button><button id="vora" class="btn w">Notte</button><button id="vold" class="btn w">Com'era prima</button><button id="vx" class="btn w">Esci</button></div>
+</section>
 <div id="fade"></div>
 
 <section id="perso" class="scr" hidden><div class="pan" role="alert"><h2>La grafica si è fermata</h2><p>La partita è salvata. Riparti da qui.</p><button class="btn" onclick="location.reload()">Riparti</button></div></section>
@@ -169,20 +200,43 @@ function guasto(t) {
 addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') guasto('Non riesco a caricare il gioco. Controlla la connessione e riprova.'); }, true);
 </script>
 <script src="lib/three.min.js"></script>
-<script src="js/base.js?v=10"></script>
-<script src="js/disegno.js?v=10"></script>
-<script src="js/world.js?v=10"></script>
-<script src="js/hero.js?v=10"></script>
-<script src="js/sound.js?v=10"></script>
-<script src="js/beasts.js?v=10"></script>
-<script src="js/rocce.js?v=10"></script>
-<script src="js/palazzi.js?v=10"></script>
-<script src="js/resa.js?v=10"></script>
-<script src="js/aria.js?v=10"></script>
-<script src="js/acqua.js?v=10"></script>
-<script src="js/dettagli.js?v=10"></script>
-<script src="js/tavola.js?v=10"></script>
-<script src="js/armi.js?v=10"></script>
-<script src="js/game.js?v=10"></script>
+<script src="js/base.js?v=11"></script>
+<script src="js/disegno.js?v=11"></script>
+<script src="js/world.js?v=11"></script>
+<script src="js/hero.js?v=11"></script>
+<script src="js/sound.js?v=11"></script>
+<script src="js/beasts.js?v=11"></script>
+<script src="js/vivo.js?v=11"></script>
+<script src="js/scorpione.js?v=11"></script>
+<script src="js/scorpione_armi.js?v=11"></script>
+<script src="js/rocce.js?v=11"></script>
+<script src="js/palazzi.js?v=11"></script>
+<script src="js/resa.js?v=11"></script>
+<script src="js/aria.js?v=11"></script>
+<script src="js/acqua.js?v=11"></script>
+<script src="js/dettagli.js?v=11"></script>
+<script src="js/tavola.js?v=11"></script>
+<script src="js/armi.js?v=11"></script>
+<script src="js/mappa.js?v=11"></script>
+<script src="js/vetrina.js?v=11"></script>
+<script src="js/viva.js?v=11"></script>
+<script src="js/aspetto.js?v=11"></script>
+<script src="js/crescita.js?v=11"></script>
+<script src="js/esotiche.js?v=11"></script>
+<script src="js/pittura.js?v=11"></script>
+<script src="js/epoche.js?v=11"></script>
+<script src="js/rovine.js?v=11"></script>
+<script src="js/tribu.js?v=11"></script>
+<script src="js/muta.js?v=11"></script>
+<script src="js/avamposti.js?v=11"></script>
+<script src="js/ceduti_corpo.js?v=11"></script>
+<script src="js/ceduti.js?v=11"></script>
+<script src="js/game.js?v=11"></script>
+<script src="js/racconto.js?v=11"></script>
+<script src="js/stracci.js?v=11"></script>
+<script src="js/voce.js?v=11"></script>
+<script src="js/branco.js?v=11"></script>
+<script src="js/prologo.js?v=11"></script>
+<script src="js/storia.js?v=11"></script>
 </body>
 </html>
