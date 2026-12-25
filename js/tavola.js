@@ -1078,10 +1078,10 @@ lens.clear = () => {
 };
 function drawLens(R) {
 	if (!lens.live || !lens.on) return;
-	lens.u.uH.value = R.domElement.height;
+	lens.u.uH.value = (post.co || R.domElement).height; // sta sull'immagine finita, prima dell'ingrandimento
 	const a = R.autoClear;
 	R.autoClear = false;
-	R.setRenderTarget(null);
+	R.setRenderTarget(post.co);
 	R.render(lens.sc, lens.cam);
 	R.autoClear = a;
 }

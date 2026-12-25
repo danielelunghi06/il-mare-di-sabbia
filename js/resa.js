@@ -202,6 +202,7 @@ function finish(R, t, sp) {
 	}
 	u.uGr.value = post.co ? 0 : 1;
 	go(fi, post.main, s, post.co);
+	drawLens(R);
 	if (!post.co) return;
 	post.su.uniforms.uM.value.set(post.co.width, post.co.height);
 	post.su.uniforms.t.value = u.t.value;

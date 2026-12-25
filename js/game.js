@@ -1558,7 +1558,7 @@ function tick(dt) {
 				if (!b.sfuma) {
 					b.sfuma = true;
 					b.obj.traverse(o => {
-						if (o.material && o.material.uniforms.uFade) o.material = sfumato(o.material);
+						if (o.material?.uniforms?.uFade) o.material = sfumato(o.material);
 					});
 				}
 				if (b.fade <= 0) {
@@ -1796,7 +1796,6 @@ function draw() {
 	R.setRenderTarget(post.main);
 	R.render(world.scene, cam);
 	finish(R, game.t, hero.board ? sst(18, 46, Math.hypot(hero.vel.x, hero.vel.z)) + (ride.boost > 0 ? 0.35 : 0) : 0);
-	drawLens(R);
 }
 // ---------------------------------------------------------------- nitidezza
 // Se i fotogrammi non arrivano in tempo si disegna una scena un po' piu piccola. Le regole: passi corti; mai sotto minDpr finche si gioca
