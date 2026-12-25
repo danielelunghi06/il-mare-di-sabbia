@@ -162,7 +162,9 @@ void main(){
  // in battaglia l'innesto pulsa sotto le membrane
  lit+=uAccC*uAcc*(mem*.05+pas*.012*pow(1.-nv,2.))*(.75+.25*sin(uT*7.+p.z*5.));
  float T=fogT(vW);vec3 o=lit*T+fogc(-V)*(1.-T),g=outc(o);g=mix(g,vec3(1.),clamp(uHit-.35,0.,1.)*1.1);
+#ifdef SFUMA
  if(uFade<1.&&fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>uFade)discard;
+#endif
  gl_FragColor=vec4(g,clamp(uAcc*mem*.05,0.,1.)*T);
 }`;
 const vivoMat = () =>

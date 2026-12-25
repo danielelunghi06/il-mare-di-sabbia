@@ -881,6 +881,34 @@ const depthSk = new THREE.ShaderMaterial({
 	side: THREE.DoubleSide,
 	skinning: true
 });
+// Da sola three.js manda le ossa alla scheda grafica mentre sta gia disegnando, una volta per corpo e per passaggio. Su schede come quella
+// dell'iPad ogni invio a meta strada ferma tutto: l'immagine a quattro campioni va messa via e poi ripresa, e con un branco attorno
+// il gioco rallentava. Qui partono tutte insieme prima del fotogramma, a turno su carte diverse: cosi non si scrive mai
+// su una carta che la scheda sta ancora leggendo.
+const ossa = { chi: [], n: 4 }; // chi: funzioni che dicono quali scheletri si disegnano adesso
+function mandaOssa(renderer) {
+	for (const f of ossa.chi)
+		for (const s of f()) {
+			if (!s.carte) {
+				const n = Math.max(4, THREE.MathUtils.ceilPowerOfTwo(Math.sqrt(s.bones.length * 4)));
+				s.carte = Array.from(
+					{ length: ossa.n },
+					() => new THREE.DataTexture(new Float32Array(n * n * 4), n, n, THREE.RGBAFormat, THREE.FloatType)
+				);
+				s.boneTextureSize = n;
+				s.turno = 0;
+				s.update = () => {}; // three.js la chiama a ogni passaggio: ci pensa gia questa funzione, una volta sola
+			}
+			const t = s.carte[(s.turno = (s.turno + 1) % ossa.n)];
+			s.boneTexture = t;
+			s.boneMatrices = t.image.data;
+			THREE.Skeleton.prototype.update.call(s);
+			renderer.initTexture(t);
+		}
+}
+const lasciaOssa = s => {
+	for (const t of s.carte || []) t.dispose();
+};
 function shadowRT(w, h) {
 	const rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 	rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
@@ -1175,16 +1203,23 @@ function buildDust() {
 			blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 			vertexShader:
 				COMMON +
-				`attribute vec4 aA;varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vA=aA;vW=position;if(aA.y<=0.){vL=0.;vD=vec2(1.,0.);gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}vD=vec2(1.,0.);vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));vA.y*=1.-smoothstep(.09,.24,(uCam.y-position.y)/length(uCam-position));} // i veli si vedono di taglio, mai dall alto
+				`attribute vec4 aA;varying vec4 vA;varying vec3 vW,vC,vC2;varying vec2 vD;void main(){vA=aA;vW=position;vC=vC2=vec3(0.);if(aA.y<=0.){vD=vec2(1.,0.);gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}vD=vec2(1.,0.);float vL=aA.y>0.&&(aA.z<1.5||aA.z>3.5)?terrVis(position)*shad(position+vec3(0.,.25,0.),vec3(0.,1.,0.)):1.;vec4 v=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(aA.x/(-v.z*uPx),1.,420.);if(aA.z>3.5){vec4 b=projectionMatrix*viewMatrix*vec4(position+vec3(${WN[0].toFixed(4)},0.,${WN[2].toFixed(4)}),1.);vec2 d=b.xy/b.w-gl_Position.xy/gl_Position.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];vD=normalize(d+vec2(1e-5,0.));vA.y*=1.-smoothstep(.09,.24,(uCam.y-position.y)/length(uCam-position));} // i veli si vedono di taglio, mai dall alto
+ // la luce e la stessa per tutto lo sbuffo: si calcola qui una volta, non in ogni punto dello schermo che copre
+ vec3 S=uSunC*vL,V=normalize(uCam-vW),L=lights(vW,vec3(0.,1.,0.));float sun=pow(max(dot(-V,uSun),0.),5.),ds=length(uCam-vW),al=smoothstep(.22,.75,uEl);
+ if(aA.z>3.5){vC=outc(nal(vec3(.70,.48,.305))*(uAmbA*.55+uAmbT*.55+uAmbS*.15+S*(.34+.42*al)+S*.6*sun+L));vA.y*=smoothstep(7.,32.,ds);}
+ else if(aA.z>2.5){vC=uAmbA*.45+S*(.08+.04*al)+S*.30*sun+L;vC2=S*(.26+.44*al);vA.y*=smoothstep(.9,3.4,ds);}
+ else if(aA.z<.5){vC=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+S*(.22+.62*al)+S*.75*sun+L));vA.y*=smoothstep(1.3,4.8,ds)*(1.-.35*uNight);}
+ else if(aA.z<1.5)vC=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+L));
+ if(vA.y<.009){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;} // cosi leggero, o cosi vicino agli occhi, che non si vedrebbe
 }`,
 			fragmentShader:
 				COMMON +
-				`varying vec4 vA;varying vec3 vW;varying float vL;varying vec2 vD;void main(){vec3 S=uSunC*vL;vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 V=normalize(uCam-vW);float nf=smoothstep(1.3,4.8,length(uCam-vW));float sun=pow(max(dot(-V,uSun),0.),5.);vec3 c;float a;
+				`varying vec4 vA;varying vec3 vW,vC,vC2;varying vec2 vD;void main(){vec2 q=gl_PointCoord-.5;float r=length(q)*2.;vec3 c;float a;
    if(vA.z>3.5){ // velo strappato dalle creste: allungato lungo il vento
-    vec2 w=vec2(q.x,-q.y),g=vec2(dot(w,vD),dot(w,vec2(-vD.y,vD.x)));float n=nS(vec2(g.x*5.,g.y*15.)+vA.w*80.).r*.6+nS(vec2(g.x*14.,g.y*46.)+vA.w*30.).g*.4;a=smoothstep(1.,.10,length(g*vec2(2.05,4.4))+(n-.5)*1.05)*vA.y*smoothstep(7.,32.,length(uCam-vW));c=outc(nal(vec3(.70,.48,.305))*(uAmbA*.55+uAmbT*.55+uAmbS*.15+S*(.34+.42*smoothstep(.22,.75,uEl))+S*.6*sun+lights(vW,vec3(0.,1.,0.))));}
-   else if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*190.+vA.w*50.)*.55+n2(g*88.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y*smoothstep(.9,3.4,length(uCam-vW));float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.64,.44,.285))*(.80+.30*f)*(uAmbA*.45+S*(.08+.26*up+(.04+.44*up)*smoothstep(.22,.75,uEl))+S*.30*sun+lights(vW,vec3(0.,1.,0.))));}
-   else if(vA.z<.5){float n=nS(gl_PointCoord*5.+vA.w*90.).r*.65+nS(gl_PointCoord*13.+vA.w*40.).g*.35;a=(1.-smoothstep(.10,1.,r+n*.7-.25))*vA.y*nf*(1.-.35*uNight);c=outc(nal(vec3(.66,.43,.26))*(uAmbA*.55+S*(.22+.62*smoothstep(.22,.75,uEl))+S*.75*sun+lights(vW,vec3(0.,1.,0.))));}
-   else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=outc(nal(vec3(.80,.52,.30))*(uAmbA*.55+S*(.25+.8*sun)+lights(vW,vec3(0.,1.,0.))));}
+    vec2 w=vec2(q.x,-q.y),g=vec2(dot(w,vD),dot(w,vec2(-vD.y,vD.x)));float n=nS(vec2(g.x*5.,g.y*15.)+vA.w*80.).r*.6+nS(vec2(g.x*14.,g.y*46.)+vA.w*30.).g*.4;a=smoothstep(1.,.10,length(g*vec2(2.05,4.4))+(n-.5)*1.05)*vA.y;c=vC;}
+   else if(vA.z>2.5){vec2 g=gl_PointCoord;float n=n2(g*7.+vA.w*170.)*.6+n2(g*17.+vA.w*60.)*.4,f=n2(g*190.+vA.w*50.)*.55+n2(g*88.+vA.w*31.)*.45,m=smoothstep(1.,.05,r+(n-.5)*1.15);m*=1.-smoothstep(.72,1.,r);a=max(smoothstep(.86-.66*m,1.06-.50*m,f)*.85,m*m*.40)*m*vA.y;float up=smoothstep(.34,-.30,q.y+(n-.5)*.7);c=outc(nal(vec3(.64,.44,.285))*(.80+.30*f)*(vC+vC2*up));}
+   else if(vA.z<.5){float n=nS(gl_PointCoord*5.+vA.w*90.).r*.65+nS(gl_PointCoord*13.+vA.w*40.).g*.35;a=(1.-smoothstep(.10,1.,r+n*.7-.25))*vA.y;c=vC;}
+   else if(vA.z<1.5){a=(1.-smoothstep(.6,1.,r))*vA.y;c=vC;}
    else{float s=max(abs(q.x),abs(q.y))*2.;a=step(s,.96)*vA.y;c=s>.62?vec3(.03,.035,.05):mix(vec3(.15,.95,1.),vec3(1.,.12,.55),step(.5,fract(vA.w*3.)));if(vA.w>.8)c=s>.62?vec3(.03,.035,.05):vec3(1.,.9,.2);}
    if(a<.01)discard;
    if(vA.z<.5||vA.z>3.5){vec3 P=vW+vA.x*(q.x*vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])-q.y*vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]));a*=smoothstep(-.04,vA.z>3.5?.30:.13,P.y-gndH(P.xz));} // si dissolve dove tocca la sabbia

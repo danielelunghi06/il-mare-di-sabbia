@@ -105,7 +105,7 @@ class Ceduto extends Beast {
 		this.ferro = new THREE.SkinnedMesh(ceduti.ferro[0], this.tech);
 		this.ombra = [ceduti.carne[1], ceduti.ferro[1]].map(g => new THREE.SkinnedMesh(g, depthSk));
 		for (const q of [this.carne, this.ferro, ...this.ombra]) {
-			q.frustumCulled = false;
+			q.frustumCulled = q === this.carne || q === this.ferro; // la sfera attorno al corpo sta nella forma: chi e fuori campo non si disegna
 			q.bind(sk, new THREE.Matrix4());
 		}
 		o.add(this.carne, this.ferro);
@@ -857,6 +857,7 @@ const _g1 = new THREE.Vector3(),
 function provaCeduto(x, z, yaw, col = 1, posa = 'disegno', extra) {
 	if (!(extra && extra.insieme))
 		for (const q of ceduti.l.splice(0)) {
+			lasciaOssa(q.sk);
 			world.scene.remove(q.obj);
 			ombreCeduti.remove(...q.ombra);
 		}
@@ -877,6 +878,7 @@ function provaCeduto(x, z, yaw, col = 1, posa = 'disegno', extra) {
 	ceduti.l.push(c);
 	return c;
 }
+ossa.chi.push(() => ceduti.l.filter(b => b.obj.visible).map(b => b.sk));
 const ombreCeduti = new THREE.Scene();
 ombreCeduti.autoUpdate = false;
 function ombraCeduti(R, c, rt) {
@@ -959,6 +961,7 @@ const mani = { fatte: [], lapidi: [], KEY: 'mare-di-sabbia-mani' };
 	} catch (e) {}
 }
 function nasciCeduti() {
+	for (const b of ceduti.l) lasciaOssa(b.sk);
 	ceduti.l.length = 0;
 	ceduti.ric = null;
 	ombreCeduti.remove(...ombreCeduti.children.slice());
@@ -1046,7 +1049,9 @@ function manoTex() {
 	p.mano(128, 138, 78, -0.12, pitt.OCRA, {});
 	const o = tinta(p, { r: [206, 74, 26] });
 	for (const [x, y] of [[-2, 0], [2, 1], [0, 0]]) g.drawImage(o, x, y);
-	return (manoTex.t = new THREE.CanvasTexture(c));
+	manoTex.t = new THREE.CanvasTexture(c);
+	R.initTexture(manoTex.t); // subito, non in mezzo al prossimo disegno
+	return manoTex.t;
 }
 function donaMano(b) {
 	const br = b.branco,

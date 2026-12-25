@@ -607,6 +607,7 @@ function camRacconto(dt) {
 // ---------------------------------------------------------------- la tappa dei Ceduti nel giro dei luoghi
 function cedutiGiro(v) {
 	for (const c of prol.att.splice(0)) {
+		lasciaOssa(c.sk);
 		world.scene.remove(c.obj);
 		ombreCeduti.remove(...c.ombra);
 		ceduti.l.splice(ceduti.l.indexOf(c), 1);

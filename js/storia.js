@@ -285,5 +285,6 @@
 			$('rep').querySelector('button').click();
 		}
 	}, true);
+	scalda.ombre.push(storia.ombre, ombreCeduti);
 	storia.via();
 }

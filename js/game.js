@@ -1555,6 +1555,12 @@ function tick(dt) {
 			b.tech.uniforms.uGlow.value = 0;
 			if (b.bloom > 7 && !b.gone) {
 				b.fade = clamp(1 - (b.bloom - 7) / 1.6, 0, 1);
+				if (!b.sfuma) {
+					b.sfuma = true;
+					b.obj.traverse(o => {
+						if (o.material && o.material.uniforms.uFade) o.material = sfumato(o.material);
+					});
+				}
 				if (b.fade <= 0) {
 					b.gone = true;
 					b.obj.visible = false;
@@ -1750,24 +1756,31 @@ function hud() {
 }
 
 let last = 0,
-	acc = 0,
-	cnt = 0,
 	dpr = 1;
+// La tela ha sempre la misura vera dello schermo; dpr dice quanto e grande la scena, che poi viene ingrandita (post.su, in resa.js).
+// Cosi quando la nitidezza cambia non si rifa la tela, e un calo non si vede a quadretti.
+const schermo = () => Math.min(devicePixelRatio || 1, 2);
 function size() {
 	const w = innerWidth,
-		h = innerHeight;
-	R.setPixelRatio(dpr);
-	R.setSize(w, h, false);
-	sizePost(R.domElement.width, R.domElement.height);
+		h = innerHeight,
+		k = Math.max(schermo(), dpr);
+	if (size.k !== k || size.w !== w || size.h !== h) {
+		R.setPixelRatio(k);
+		R.setSize(w, h, false);
+		Object.assign(size, { k, w, h });
+	}
+	const c = R.domElement;
+	sizePost(k > dpr ? Math.floor(w * dpr) : c.width, k > dpr ? Math.floor(h * dpr) : c.height, k > dpr);
 	cam.aspect = w / h;
 	cam.updateProjectionMatrix();
 }
 function draw() {
+	mandaOssa(R);
 	cam.updateMatrixWorld();
 	U.uCam.value.copy(cam.position);
 	U.uP.value.copy(hero.pos);
-	U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / R.domElement.height;
-	U.uScr.value = R.domElement.height;
+	U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / post.main.height;
+	U.uScr.value = post.main.height;
 	const d = world.dome.material.uniforms;
 	d.uIP.value.copy(cam.projectionMatrix).invert();
 	d.uCW.value.copy(cam.matrixWorld);
@@ -1781,65 +1794,117 @@ function draw() {
 	drawTrail(R, hero.pos);
 	drawWater(R);
 	R.setRenderTarget(post.main);
-	R.clear();
 	R.render(world.scene, cam);
 	finish(R, game.t, hero.board ? sst(18, 46, Math.hypot(hero.vel.x, hero.vel.z)) + (ride.boost > 0 ? 0.35 : 0) : 0);
 	drawLens(R);
 }
-const maxDpr = () => Math.min(devicePixelRatio || 1, gfx.alta ? 2 : 1.25);
-// Cambiare misura cancella l'immagine: si fa sempre prima di disegnare, mai dopo, altrimenti si vede un lampo nero.
-const fit = { want: 0, resize: false, cap: 9, tried: 0, from: null, lock: 0 };
+// ---------------------------------------------------------------- nitidezza
+// Se i fotogrammi non arrivano in tempo si disegna una scena un po' piu piccola. Le regole: passi corti; mai sotto minDpr finche si gioca
+// decentemente; gli scatti isolati non contano; se calare non serve si torna com'era; una misura che non ha retto si riprova di rado;
+// in mezzo a una lotta non si fanno prove, e quando finisce si torna subito nitidi.
+const maxDpr = () => Math.min(schermo(), gfx.alta ? (inp.touch ? 1.6 : 2) : 1.25), // su un tablet oltre 1,6 l'occhio non vede differenza e la scheda si: meglio tenerne da parte
+	minDpr = () => Math.min(maxDpr(), schermo() < 1.5 ? 0.75 : gfx.alta ? 1.1 : 0.9),
+	FONDO = 0.7; // solo per i dispositivi che al minimo restano sotto i trenta
+// L: durata degli ultimi fotogrammi; casa: la misura che di solito regge; calo: quando e scesa fuori da una lotta; cap: quella da non superare fino a capT;
+// lock: una lentezza che non dipende dalla nitidezza; su e giu: quante volte di fila va bene o male; peggio e nit: il minimo visto, per la pausa
+const fit = { L: [] };
+function fitDaCapo() {
+	Object.assign(fit, { want: 0, resize: false, casa: 9, prima: 0, calo: -99, cap: 9, capT: 0, capN: 0, tried: -99, from: null, lock: 0, lockT: 0, lockN: 0, su: 0, giu: 0, lotta: false, ms: 0, peggio: 0, nit: 9 });
+	fit.L.length = 0;
+}
+fitDaCapo();
 function frame(t) {
 	requestAnimationFrame(frame);
-	const dt = Math.min(0.05, (t - last) / 1000 || 0.016),
-		raw = t - last;
+	const raw = t - last;
+	if (inp.touch && raw < 9.5 && raw >= 0) return; // sugli schermi da 120 si disegna una volta si e una no: meta del calore, e i 60 restano fermi
+	const dt = Math.min(0.05, raw / 1000 || 0.016);
 	last = t;
 	const re = fit.resize || (fit.want && fit.want !== dpr);
 	if (re && !document.hidden && !game.lost) {
+		// cambiare misura cancella l'immagine: si fa sempre prima di disegnare, mai dopo, altrimenti si vede un lampo nero
 		if (fit.want) dpr = fit.want;
 		fit.want = 0;
 		fit.resize = false;
 		size();
 		if (game.paused) draw();
 	}
-	if (document.hidden || game.paused || game.lost) return;
+	if (document.hidden || game.paused || game.lost) {
+		fit.L.length = 0;
+		return;
+	}
 	tick(dt);
 	draw();
-	if (raw < 200) {
-		acc += raw;
-		cnt++;
+	if (raw < 250) fit.L.push(raw);
+	if (fit.L.length >= 48) {
+		// media senza i peggiori: uno scatto isolato, come una cosa mai vista che si prepara, non e lentezza
+		const a = fit.L.sort((x, y) => x - y).slice(0, 43);
+		fit.L = [];
+		adapt(a.reduce((x, y) => x + y, 0) / a.length);
 	}
-	if (cnt >= 50) adapt(acc / cnt);
 }
 function adapt(ms) {
-	// regola la nitidezza in base alla fluidita; un aumento che non regge non viene ritentato
-	const mx = Math.min(maxDpr(), fit.cap);
-	acc = cnt = 0;
-	if (ms <= 21) fit.from = null;
-	if (ms > 21 && dpr > 0.6) {
-		if (ms < fit.lock * 1.15) return;
-		if (!fit.from) fit.from = { ms, dpr, n: 0 };
-		else if (++fit.from.n > 1 && ms > fit.from.ms * 0.94) {
-			// due cali e nessun guadagno: il freno e altrove (per esempio il risparmio energetico, che ferma tutto a 30). Si torna nitidi
-			fit.lock = ms;
-			fit.want = fit.from.dpr;
-			fit.from = null;
+	const T = game.t,
+		lotta = !!game.foe,
+		mn = minDpr();
+	if (fit.lotta && !lotta) fit.capT = fit.capN = 0;
+	fit.lotta = lotta;
+	fit.ms = ms;
+	if (game.on) {
+		fit.peggio = Math.max(fit.peggio, ms);
+		fit.nit = Math.min(fit.nit, dpr);
+	}
+	if (T > fit.lockT) fit.lock = 0;
+	if (ms <= 20) {
+		const mx = Math.min(maxDpr(), T < fit.capT ? fit.cap : 9);
+		fit.from = null;
+		fit.giu = 0;
+		if (ms > 17.5) return void (fit.su = 0);
+		fit.su++;
+		if (lotta) return;
+		if (dpr < mx - 0.005) {
+			if (fit.su < (T - fit.calo < 45 ? 12 : 3)) return; // dopo un calo si aspetta: niente su e giu
+			fit.su = 0;
+			fit.prima = dpr;
+			fit.tried = T;
 			game.q = 1;
-			return;
+			fit.want = dpr < fit.casa * 0.98 ? Math.min(mx, fit.casa, dpr * 1.25) : Math.min(mx, dpr * 1.07);
+		} else if (fit.su > 9) {
+			fit.casa = dpr;
+			if (dpr > maxDpr() - 0.005) game.slow = false; // c'e di nuovo posto anche per i fasci di luce
 		}
-		if (game.t - fit.tried < 12) fit.cap = Math.min(fit.cap, dpr * 0.97);
-		fit.want = Math.max(0.6, dpr * (ms > 30 ? 0.78 : 0.88));
-		game.q = ms > 30 ? 0.7 : 0.85;
-		game.up = 0;
-		if (dpr < 0.8) game.slow = true; // nemmeno cosi ce la fa: si rinuncia ai fasci di luce, che svaniscono piano
-	} else if (ms < 17.4 && dpr * 1.02 < mx) {
-		game.up = (game.up || 0) + 1;
-		if (game.up > 5) {
-			game.up = 0;
-			fit.tried = game.t;
-			fit.want = Math.min(mx, dpr * 1.1);
-			game.q = Math.min(1, game.q + 0.1);
+		return;
+	}
+	fit.su = 0;
+	if (ms < fit.lock * 1.15) return;
+	if (T - fit.tried < 12 && fit.prima < dpr) {
+		// l'ultimo aumento non ha retto: si torna a quello di prima, e si riprova sempre piu tardi
+		fit.want = fit.cap = fit.prima;
+		fit.capT = T + 45 * 2 ** Math.min(fit.capN++, 4);
+		fit.tried = -99;
+		return;
+	}
+	const f = fit.from;
+	if (f && ms > f.ms * 0.94 && (f.n > 2 || dpr <= mn + 0.005)) {
+		// meno punti e nessun guadagno: il freno e altrove (per esempio il risparmio energetico, che ferma tutto a 30). Si torna nitidi e per un po' non si riprova
+		fit.lock = ms;
+		fit.lockT = T + 60 * 2 ** Math.min(fit.lockN++, 4);
+		fit.want = f.dpr;
+		fit.from = null;
+		return;
+	}
+	if (!f) fit.from = { ms, dpr, n: 0 };
+	const n = fit.from.n++;
+	if (dpr > mn + 0.005) {
+		fit.want = Math.max(mn, dpr * clamp(Math.sqrt(16 / ms), n ? 0.82 : 0.9, 0.95));
+		if (!lotta) {
+			fit.casa = Math.min(fit.casa, fit.want);
+			fit.calo = T;
 		}
+	} else if (ms > 30 && ++fit.giu > 2) {
+		fit.giu = 0;
+		game.slow = true; // nemmeno cosi ce la fa: si rinuncia ai fasci di luce, che svaniscono piano
+		game.q = 0.8;
+		fit.want = Math.max(Math.min(FONDO, dpr), dpr * 0.85);
 	}
 }
 
@@ -1875,6 +1940,7 @@ function gfxBack() {
 	for (const f of world.bake) f();
 	paintSky(R, true);
 	trail.at = null;
+	size.k = 0;
 	size();
 	game.force = game.repaint = true;
 	draw();
@@ -2006,12 +2072,10 @@ function setGfx(alta) {
 	// alta: aria a mezza risoluzione, riflesso nitido, tutti i dettagli. Media: meno passi, meno sassi, nitidezza massima piu bassa
 	gfx.alta = alta;
 	remember('mare-di-sabbia-grafica', alta ? 'alta' : 'media');
-	fit.cap = 9;
-	fit.lock = 0;
-	fit.from = null;
+	fitDaCapo();
 	game.q = 1;
 	game.slow = false;
-	fit.want = Math.min(dpr, maxDpr());
+	fit.want = Math.min(alta ? Math.max(dpr, 1.5) : dpr, maxDpr());
 	props.at[0] = 1e9;
 	sizeWater();
 	fit.resize = true;
@@ -2209,6 +2273,14 @@ const SND = m =>
 function toggleSnd() {
 	$('snd').innerHTML = SND(SFX.toggle());
 }
+function comeVa() {
+	// in fondo alla pausa: quanto era fluido e nitido da quando si e ripreso a giocare. Serve a capire come va sui dispositivi degli altri
+	if (!fit.peggio) return;
+	const f = ms => Math.min(60, Math.round(1000 / ms)),
+		n = v => Math.round((100 * v) / maxDpr());
+	$('flu').textContent = `Fluidità ${f(fit.ms)} fotogrammi al secondo, nel momento peggiore ${f(fit.peggio)}. Nitidezza ${n(dpr)} su 100, al minimo ${n(Math.min(fit.nit, dpr))}.`;
+	fit.nit = 9;
+}
 function pause(v) {
 	if (v && !game.on) return;
 	game.paused = v;
@@ -2217,6 +2289,7 @@ function pause(v) {
 	if (v) $('ora').textContent = clock.t > clock.day * 0.98 ? 'Passa al giorno' : 'Passa alla notte';
 	letGo();
 	SFX.quiet(v);
+	v ? comeVa() : (fit.peggio = 0);
 	if (v) {
 		if (document.pointerLockElement) document.exitPointerLock();
 		save();
@@ -2350,6 +2423,83 @@ function sure(b, f) {
 		id = setTimeout(back, 3000);
 	};
 }
+// La prima volta che una cosa si disegna la scheda grafica si ferma a prepararla: pochi decimi di secondo, che in mezzo a una lotta
+// si vedono come uno scatto. Qui, mentre il gioco sta ancora caricando, si disegna una cosa per ogni tipo, dentro un punto solo.
+function scalda() {
+	const S = world.scene,
+		vis = new Map(),
+		via = [],
+		tipi = new Set(),
+		quanti = [];
+	// chi nasce soltanto in battaglia si presenta adesso
+	for (const t of ['giro', 'stella']) lampo(t, [0, 0, 0], [0, 1, 0], 1, 0.1, [1, 1, 1], [1, 1, 1]);
+	game.wave(0, 0, null, 1);
+	via.push(new THREE.Mesh(dartG, dartM));
+	const tiratore = beasts.find(b => b.sfera);
+	if (tiratore) {
+		via.push(saetta(tiratore));
+		world.lights.splice(world.lights.indexOf(via[1].luce), 1);
+	}
+	S.add(...via);
+	const uno = sc => {
+		// di ogni tipo si accende un solo esempio, con tutti quelli che lo reggono
+		const L = [];
+		sc.traverse(o => {
+			vis.set(o, [o.visible, o.frustumCulled]);
+			const m = o.material,
+				g = o.geometry;
+			if (!m || !g || !g.attributes.position) return;
+			const k = [m.vertexShader, m.fragmentShader, JSON.stringify(m.defines), m.blending, m.blendSrc, m.blendDst, m.depthWrite, m.side, !!o.isInstancedMesh, !!o.isSkinnedMesh, Object.keys(g.attributes)].join('|');
+			if (!tipi.has(k)) L.push(o);
+			tipi.add(k);
+		});
+		sc.traverse(o => (o.visible = o === sc));
+		for (const o of L) {
+			o.frustumCulled = false;
+			if (o.isInstancedMesh) {
+				quanti.push([o, o.count]);
+				o.count = Math.max(1, o.count);
+			}
+			for (let q = o; q; q = q.parent) q.visible = true;
+		}
+	};
+	const dentro = (rt, sc, c, solo) => {
+		rt.scissor.set(0, 0, 1, 1);
+		rt.scissorTest = true;
+		R.setRenderTarget(rt);
+		sc.overrideMaterial = solo || null;
+		R.render(sc, c);
+		sc.overrideMaterial = null;
+		rt.scissorTest = false;
+		R.setRenderTarget(null);
+	};
+	try {
+		mandaOssa(R);
+		uno(S);
+		dentro(post.main, S, cam);
+		for (const sc of scalda.ombre) {
+			// le ombre: stesse forme, altri disegni
+			tipi.clear();
+			uno(sc);
+			dentro(casc[0].rt, sc, casc[0].cam);
+		}
+		trail.n = 21;
+		stamp(hero.pos.x + 32, hero.pos.z, 0.1, 0.1, 0, 0, 0);
+		drawTrail(R, hero.pos);
+		lens.live = 1;
+		drawLens(R);
+	} catch (e) {
+		console.warn('scalda', e);
+	}
+	lens.live = 0;
+	for (const [o, [v, f]] of vis) [o.visible, o.frustumCulled] = [v, f];
+	for (const [o, n] of quanti) o.count = n;
+	for (const o of lampi.l) o.on = o.m.visible = false;
+	game.waves.splice(0).forEach(waveOff);
+	S.remove(...via);
+	game.force = true;
+}
+scalda.ombre = []; // altre scene che disegnano ombre, le aggiunge chi le crea
 async function boot() {
 	const bar = document.querySelector('#load i'),
 		nap = () => new Promise(r => setTimeout(r, 0)),
@@ -2361,7 +2511,8 @@ async function boot() {
 	$('snd').innerHTML = SND(false);
 	drawPad();
 	try {
-		R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+		// sulla tela finisce solo l'immagine gia pronta: i quattro campioni e la profondita servono alla scena, non qui
+		R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
 		if (!R.capabilities.isWebGL2) throw 0;
 	} catch (e) {
 		$('sub').textContent =
@@ -2518,6 +2669,9 @@ async function boot() {
 	game.title = true;
 	R.compile(world.scene, cam); // tutti i materiali subito: niente scatti la prima volta che compare qualcosa
 	tick(0.016);
+	draw();
+	await pr(0.98);
+	scalda();
 	draw();
 	await pr(1);
 	$('load').hidden = true;

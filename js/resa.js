@@ -42,7 +42,23 @@ function buildPost(R) {
 	post.up = mk(
 		'void main(){vec3 s=vec3(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)s+=texture2D(tA,v+p*vec2(float(x),float(y))).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(s/16.*.92+texture2D(tB,v).rgb,1.);}'
 	);
-	const FI = `uniform float k,t,sp,uAsp;uniform vec3 uGl;uniform vec2 uGp;varying float vS;
+	// La scena puo essere piu piccola dello schermo (nitidezza, in game.js). Ingrandirla e basta farebbe vedere i quadretti: qui ogni punto
+	// si ricostruisce da sedici vicini lungo una curva, un po' tesa per ridare i dettagli fini, e i quattro piu vicini
+	// dicono entro che limiti restare, cosi attorno ai bordi non nascono aloni.
+	post.su = mk(
+		`uniform vec2 uM;uniform float t;
+void main(){
+ vec2 q=v*uM-.5,i=floor(q),f=q-i,f2=f*f,f3=f2*f;ivec2 I=ivec2(i),M=ivec2(uM)-1,O=ivec2(0);
+ vec3 a=texelFetch(tA,clamp(I,O,M),0).rgb,b=texelFetch(tA,clamp(I+ivec2(1,0),O,M),0).rgb,c=texelFetch(tA,clamp(I+ivec2(0,1),O,M),0).rgb,d=texelFetch(tA,clamp(I+1,O,M),0).rgb;
+ vec3 lo=min(min(a,b),min(c,d)),hi=max(max(a,b),max(c,d)),e=(hi-lo)*.12;
+ const float A=-.68;
+ vec2 w0=A*(f3-2.*f2+f),w1=(A+2.)*f3-(A+3.)*f2+1.,w3=A*(f2-f3),w2=1.-w0-w1-w3,w=w1+w2,c0=(i-.5)*p,c1=(i+.5+w2/w)*p,c3=(i+2.5)*p;
+ vec3 o=texture2D(tA,vec2(c1.x,c0.y)).rgb*(w.x*w0.y)+texture2D(tA,vec2(c0.x,c1.y)).rgb*(w0.x*w.y)+texture2D(tA,c1).rgb*(w.x*w.y)+texture2D(tA,vec2(c3.x,c1.y)).rgb*(w3.x*w.y)+texture2D(tA,vec2(c1.x,c3.y)).rgb*(w.x*w3.y);
+ o=clamp(o/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y),lo-e,hi+e);
+ o+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;gl_FragColor=vec4(o,1.);}`,
+		{ uM: { value: new THREE.Vector2() }, t: { value: 0 } }
+	);
+	const FI = `uniform float uGr,k,t,sp,uAsp;uniform vec3 uGl;uniform vec2 uGp;varying float vS;
 #ifdef ARIA
 uniform sampler2D tC,tH,tD;uniform vec2 uNF,uAR;uniform vec3 uSC;uniform float uAK;
 float Z(vec2 u){float d=textureLod(tD,u,0.).r;return uNF.x*uNF.y/(uNF.y-(uNF.y-uNF.x)*d);}
@@ -62,7 +78,7 @@ void main(){
  // il sole negli occhi: un velo caldo che svanisce quando qualcosa lo copre
  if(vS>.002){float d=length((v-uGp)*vec2(uAsp,1.));c+=uGl*vS*(.17*exp(-d*7.)+.075*exp(-d*2.1))*(1.-c*.6);}
  vec3 b=texture2D(tB,v).rgb*k;c=1.-(1.-c)*(1.-clamp(sqrt(b)*.62*clamp(length(b)*3.,0.,1.),0.,1.));
- c*=1.-smoothstep(.18,.66,r)*.26;c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;gl_FragColor=vec4(c,1.);}`,
+ c*=1.-smoothstep(.18,.66,r)*.26;c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5453)-.5)*.012*uGr;gl_FragColor=vec4(c,1.);}`,
 		FV = `varying vec2 v;varying float vS;uniform vec2 uGp;uniform float uAsp,uGk;
 #ifdef ARIA
 uniform highp sampler2D tD;
@@ -73,6 +89,7 @@ void main(){v=position.xy*.5+.5;float s=uGk;
 #endif
  vS=s;gl_Position=vec4(position.xy,0.,1.);}`,
 		un = () => ({
+			uGr: { value: 1 }, // la grana: si aggiunge alla misura vera dello schermo, quindi da chi disegna per ultimo
 			k: { value: 1 },
 			t: { value: 0 },
 			sp: { value: 0 },
@@ -111,13 +128,16 @@ void main(){v=position.xy*.5+.5;float s=uGk;
 	post.cam = new THREE.Camera();
 	buildAir(R);
 }
-function sizePost(w, h) {
+function sizePost(w, h, su) {
+	// su: la scena e piu piccola dello schermo, serve una carta in piu da ingrandire
 	if (post.main) {
 		post.main.dispose();
+		if (post.co) post.co.dispose();
 		for (const r of [...post.d, ...post.u]) r && r.dispose();
 	}
 	const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
 	const om = { ...o, stencilBuffer: true };
+	post.co = su ? new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: false }) : null;
 	post.main = post.ms === false ? new THREE.WebGLRenderTarget(w, h, om) : new THREE.WebGLMultisampleRenderTarget(w, h, om);
 	if (post.main.samples) post.main.samples = 4;
 	if (air.ok) airDepth(post.main, w, h);
@@ -180,7 +200,12 @@ function finish(R, t, sp) {
 			.multiplyScalar(Math.min(1.15, 0.72 / (Math.max(c.x, c.y, c.z) * 0.62 + 0.01)) * (U.uNight.value > 0 ? 0.7 : 1));
 		u.uAK.value = air.f;
 	}
-	go(fi, post.main, s, null);
+	u.uGr.value = post.co ? 0 : 1;
+	go(fi, post.main, s, post.co);
+	if (!post.co) return;
+	post.su.uniforms.uM.value.set(post.co.width, post.co.height);
+	post.su.uniforms.t.value = u.t.value;
+	go(post.su, post.co, null, null);
 }
 // ---------------------------------------------------------------- le sei luci piu vicine e la torcia
 const lampS = { k: 0, sun: 1, t: 0 },

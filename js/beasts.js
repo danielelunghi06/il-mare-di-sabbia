@@ -57,7 +57,7 @@ class Beast {
 			// il materiale e lo stesso per tutti: colpo e dissolvenza si scrivono un attimo prima di disegnare
 			mat.uniforms.uHit.value = this.hit;
 			mat.uniforms.uFade.value = this.fade ?? 1;
-			mat.uniformsNeedUpdate = true;
+			m.material.uniformsNeedUpdate = true;
 		};
 		p.add(m);
 		return m;

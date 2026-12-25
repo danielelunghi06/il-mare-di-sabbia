@@ -800,9 +800,24 @@ void main(){
  float nv=max(dot(n,V),0.);lit+=c*uFill*(.45+.75*nv)+uFill*vec3(.95,1.,1.15)*.060*pow(1.-nv,2.2)*(.5+.5*n.y)*(1.-.8*step(2.5,vU.x));
  #endif
  float T=fogT(vW);vec3 o=lit*T+fogc(-V)*(1.-T);vec3 g=outc(o);g=mix(g,vec3(1.),clamp(uHit-.35,0.,1.)*1.1);
+#ifdef SFUMA
  if(uFade<1.&&fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)>uFade)discard;
+#endif
  gl_FragColor=vec4(g,0.);
 }`;
+// La dissolvenza scarta punti a caso, e una scheda che puo scartare non salta piu quello che resta nascosto dietro:
+// percio sta in un materiale gemello, usato solo mentre un animale svanisce.
+const sfumato = m =>
+	m.sfuma ||
+	(m.sfuma = new THREE.ShaderMaterial({
+		vertexShader: m.vertexShader,
+		fragmentShader: m.fragmentShader,
+		side: m.side,
+		skinning: m.skinning,
+		uniforms: m.uniforms,
+		defines: { ...m.defines, SFUMA: 1 },
+		extensions: m.extensions
+	}));
 function natMat(o = {}) {
 	return new THREE.ShaderMaterial({
 		vertexShader: NAT_VS,

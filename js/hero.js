@@ -1449,6 +1449,7 @@ function buildHero() {
 	sk.userData.cast = true;
 	world.scene.add(sk);
 	hero.skin = sk;
+	ossa.chi.push(() => [sk.skeleton]);
 	sk.userData.lite = lite(sk.geometry, 0.018); // per ombre e riflesso bastano meno triangoli
 	const T = (g, p, vis = true) => {
 		const m = new THREE.Mesh(g, toonMat({ line: 0.0045 }));

@@ -32,13 +32,13 @@ class Scorpione extends Scorpion {
 		const m = super.nat(g, p, CORAZZA);
 		m.onBeforeRender = (r, sc, c, g, mat) => {
 			const n = g.userData.tutto,
-				piena = mat === CORAZZA && this.pos.distanceToSquared(c.position) < 1100 * this.s;
+				piena = mat === m.material && this.pos.distanceToSquared(c.position) < 1100 * this.s;
 			g.setDrawRange(piena ? 0 : n, piena ? n : g.index.count - n);
 			const u = CORAZZA.uniforms;
 			u.uHit.value = this.hit;
 			u.uFade.value = this.fade ?? 1;
 			u.uAcc.value = this.furia || 0;
-			CORAZZA.uniformsNeedUpdate = true;
+			m.material.uniformsNeedUpdate = true;
 		};
 		return m;
 	}
